@@ -46,7 +46,7 @@
     fontSel.innerHTML = '';
     for (const f of core.fonts.listFonts()) fontSel.append(MS.ui.el('option', { value: f, selected: f === MS.font }, f));
   }
-  fontSel.addEventListener('change', () => { MS.font = fontSel.value; MS.status(`New lettering uses ${MS.font}.`); });
+  fontSel.addEventListener('change', () => { MS.font = fontSel.value; MS.rememberFont(MS.font); MS.status(`New lettering uses ${MS.font}.`); });
   capIn.addEventListener('change', () => { const v = MS.parseIn(capIn.value); if (v > 0) { MS.capHeight = v; MS.status(`New lettering: ${MS.fmt(v)} in capitals.`); } else { capIn.value = MS.fmt(MS.capHeight); MS.status('Letter height must be more than 0.', true); } });
   MS.on('selection', fillPropbar);
   MS.on('fonts', fillFonts);
@@ -317,7 +317,20 @@
     const two = () => { const a = C.addShape(d, 'rect', [20, 2, 26, 6]); const b = C.addShape(d, 'ellipse', [24, 3, 30, 8]); return [a.id, b.id]; };
     const T = MS.tools;
     await tryTool('finish Frost', die, () => T.applyFinish('Frost'));
-    await tryTool('mirror', text, () => T.mirror());
+    // Mirror Copy asks for the object to mirror from: click the die's lower-left corner in the window
+    await tryTool('mirror', text, () => {
+      T.mirror();
+      if (MS.canvas.tool !== 'mirrorFrom') throw new Error('Mirror Copy did not ask for the object to mirror from');
+      const svgEl = document.getElementById('canvas');
+      const r = svgEl.getBoundingClientRect();
+      const db = d.bbox(die());
+      const [sx, sy] = MS.canvas.toScreen(db.x0 + 0.5, db.y0 + 0.5);
+      svgEl.dispatchEvent(new MouseEvent('mousedown', { clientX: r.left + sx, clientY: r.top + sy, button: 0, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { clientX: r.left + sx, clientY: r.top + sy, button: 0, bubbles: true }));
+      if (MS.canvas.tool !== 'select') throw new Error('Mirror Copy stayed waiting for a click');
+    });
+    await tryTool('mirror (Shift: across the stone)', text, () => T.mirror({ shiftKey: true }));
+    await tryTool('revision', null, () => { const n = d.pages.length; T.revision(); if (d.pages.length !== n + 1) throw new Error('no new page'); d.setPage(0); });
     await tryTool('engaged', text, () => T.engaged());
     await tryTool('bold', art, () => T.bold({}));
     await tryTool('frostedOutline', rect, () => T.frostedOutline());
@@ -424,6 +437,11 @@
     // the MonuShop fonts that ship with the program, then the shop's own fonts folder (MixFont etc.)
     try { const b = core.fonts.loadFontFolder(path.join(MS.appRoot, 'fonts')); if (b.loaded.includes('MonuShop Roman')) MS.font = 'MonuShop Roman'; } catch (e) { console.warn('bundled fonts', e); }
     try { core.fonts.loadFontFolder(MS.folders().fonts); } catch (e) { console.warn('fonts', e); }
+    // the shop's default lettering font and height (Settings), when that font is on this computer
+    const pz = (MS.settings && MS.settings.presets) || {};
+    if (pz.letterFont && core.fonts.listFonts().includes(pz.letterFont)) MS.font = pz.letterFont;
+    if (pz.letterHeight > 0) MS.capHeight = pz.letterHeight;
+    core.tools.lettering.setDefaults({ font: MS.font, capHeight: MS.capHeight });
     fillFonts();
     MS.panels.renderLegend();
     MS.panels.loadGranites();

@@ -35,8 +35,8 @@
     setTool(t) {
       CV.tool = t;
       CV.distribute = null;
-      svg.classList.toggle('draw', ['rect', 'ellipse', 'line', 'text', 'knockout', 'distribute'].includes(t));
-      const names = { select: 'Pick', node: 'Node edit', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', text: 'Text', knockout: 'Show Polish (click frost pieces, Esc to stop)', distribute: 'Space Evenly (click two points)' };
+      svg.classList.toggle('draw', ['rect', 'ellipse', 'line', 'text', 'knockout', 'distribute', 'mirrorFrom'].includes(t));
+      const names = { select: 'Pick', node: 'Node edit', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', text: 'Text', knockout: 'Show Polish (click frost pieces, Esc to stop)', mirrorFrom: 'Mirror Copy (click the object to mirror from)', distribute: 'Space Evenly (click two points)' };
       document.getElementById('status-tool').textContent = 'Tool: ' + (names[t] || t);
       MS.emit('tool', t);
       CV.drawOverlay();
@@ -189,6 +189,19 @@
     const tool = CV.tool;
     const tol = 5 / V.z;
 
+    if (tool === 'mirrorFrom') {
+      const skip = new Set(MS.mirrorSel || MS.sel);
+      const hit = core.commands.hitTest(MS.doc, x, y, tol).find((id) => !skip.has(id)); // frontmost piece that isn't being mirrored
+      MS.run('Mirror', () => {
+        if (hit == null) throw new Error('Nothing there - click the object to mirror from (the die, a panel...).');
+        const ids = core.tools.layout.mirror(MS.doc, MS.mirrorSel || MS.sel, { fromId: hit });
+        MS.select(ids);
+        MS.status(`Mirrored copy made across ${MS.doc.get(hit).name || 'the picked object'} (${ids.length} piece(s)).`);
+      });
+      MS.mirrorSel = null;
+      CV.setTool('select');
+      return;
+    }
     if (tool === 'knockout') {
       MS.run('Show Polish', () => { core.tools.finishTools.knockOut(MS.doc, x, y); MS.status('Knocked out: the polish shows through there. Click another, or press Esc to stop.'); });
       return;

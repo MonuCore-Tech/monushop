@@ -8,7 +8,7 @@ const PS = require('../panel-shapes');
 const STYLES = ['Frost Line', 'Single Line', 'Single Line with Frost', 'Double Line'];
 const PANEL_DEFAULTS = {
   style: 'Single Line', shape: 'Rectangle',
-  offset: 0, hardLine: 0.09, frostLine: 0.125, barLine: 0.25, radius: 0.75, scallop: false,
+  offset: 0, hardLine: 0.09, frostLine: 0.125, barLine: 0.25, radius: 0.75, scallop: false, rounded: false, roundRadius: 1,
   textSpacing: 0.375, panelSpacing: 'auto', endSpacing: 'auto', fixedWidth: 0, toInside: false,
   filled: true, recreate: true, openBottom: false, groupText: false,
 };
@@ -67,6 +67,16 @@ function ringWidth(o) {
 
 // The pieces of a panel built around an inner box [x0, y0, x1, y1] (the lettering plus its clearances).
 // rec: the panel options plus cutY (the die bottom, for Open Bottom).
+function roundRect(x0, y0, x1, y1, r) {
+  if (!(r > 0)) return G.rect(x0, y0, x1, y1);
+  const k = G.K * r;
+  return [G.sub([
+    G.M(x0 + r, y0), G.L(x1 - r, y0), G.C(x1 - r + k, y0, x1, y0 + r - k, x1, y0 + r),
+    G.L(x1, y1 - r), G.C(x1, y1 - r + k, x1 - r + k, y1, x1 - r, y1),
+    G.L(x0 + r, y1), G.C(x0 + r - k, y1, x0, y1 - r + k, x0, y1 - r),
+    G.L(x0, y0 + r), G.C(x0, y0 + r - k, x0 + r - k, y0, x0 + r, y0),
+  ], true)];
+}
 // To Inside: the lines run inward from the box, so the outermost line sits on it.
 function hasFill(rec) { return !!rec.filled || rec.style === 'Frost Line'; }
 function boxPieces(rec, box) {
@@ -77,7 +87,13 @@ function boxPieces(rec, box) {
   const openB = !!rec.openBottom && PS.OPEN_BOTTOM_SHAPES.includes(rec.shape);
   const cutY = rec.cutY != null ? rec.cutY : y0;
   if (openB && rec.shape === 'Rectangle') y0 = cutY - (ring + (rec.scallop ? rec.radius : 0) + 1);
-  if (rec.shape === 'Rectangle') {
+  if (rec.shape === 'Rectangle' && rec.rounded && !rec.scallop) {
+    // rounded (outward) corners: the frost face has the radius, each line follows it at an even width
+    const rr = Math.max(0, Math.min(rec.roundRadius > 0 ? rec.roundRadius : 1, (x1 - x0) / 2, (y1 - y0) / 2));
+    const base = roundRect(x0, y0, x1, y1, rr);
+    parts.push(...ringParts(base, rec.style, rec, null, 0));
+    if (hasFill(rec)) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+  } else if (rec.shape === 'Rectangle') {
     const r = rec.scallop ? rec.radius : 0;
     parts.push(...ringParts(null, rec.style, rec, [x0, y0, x1, y1], r));
     if (hasFill(rec)) parts.push({ path: PS.rectCurve(x0, y0, x1, y1, r), finish: 'Frost', part: 'panel-fill' });
@@ -110,7 +126,7 @@ function guidePieces(rec, guidePath) {
   if (hasFill(rec)) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
   return parts;
 }
-const RECIPE_KEYS = ['style', 'shape', 'offset', 'hardLine', 'frostLine', 'barLine', 'radius', 'scallop', 'textSpacing', 'panelSpacing', 'endSpacing', 'fixedWidth', 'toInside', 'filled', 'recreate', 'openBottom'];
+const RECIPE_KEYS = ['style', 'shape', 'offset', 'hardLine', 'frostLine', 'barLine', 'radius', 'scallop', 'rounded', 'roundRadius', 'textSpacing', 'panelSpacing', 'endSpacing', 'fixedWidth', 'toInside', 'filled', 'recreate', 'openBottom'];
 function recipeFrom(o, extra) { const r = {}; for (const k of RECIPE_KEYS) r[k] = o[k]; return { ...r, ...extra }; }
 
 // ---------- which panel a piece belongs to ----------
@@ -322,9 +338,42 @@ function buildOne(doc, contentIn, o, ctx) {
   if (o.groupText) gid = doc.group(all.map((x) => x.id), 'MonuShop Panel');
   const pb = G.unionBox(made.map((m) => G.bbox(m.path))) || doc.bbox(all.map((x) => x.id));
   return {
+    // after a build the frost face is what's picked (to restyle or knock out); no face: the lines
+    selectIds: made.some((m) => m.part === 'panel-fill') ? made.filter((m) => m.part === 'panel-fill').map((m) => m.id) : made.map((m) => m.id),
     panelId: key, groupId: gid, partIds: made.map((m) => m.id), ids: all.map((x) => x.id), width: pb.w, height: pb.h,
     message: `${o.style} panel ${ctx.rebuilt ? 'rebuilt' : 'built'}: ${pb.w.toFixed(3)} x ${pb.h.toFixed(3)} in overall.${note}`,
   };
+}
+
+/**
+ * Die Panel: one step for the panel that follows the die. The die outline is brought in by `inset` (2 in to
+ * start), that is the frost face, and the panel's lines (Single Line: a 0.09 black band) go outside it. Tagged
+ * to the stone, so a Stone Builder re-run rebuilds it; picking it again replaces it.
+ * opts: { inset, style, hardLine, frostLine, barLine }. Returns { faceId, bandId, panelId, ids }.
+ */
+function diePanel(doc, ids, opts = {}) {
+  const CH = require('./chamfer');
+  const o = { ...PANEL_DEFAULTS, style: 'Single Line', inset: 2, ...opts, filled: true, toInside: false, offset: 0 };
+  if (!(o.inset > 0)) throw new Error('Type how far in from the die edge the panel goes (inches).');
+  return doc.transaction('Die Panel', () => {
+    const die = CH.findDie(doc, ids || []);
+    if (!die) throw new Error('Select the die (or any part of the stone).');
+    const owner = CH.ownerKey(die);
+    doc.remove(doc.objects.filter((x) => isPanelPart(x) && x.recipe && x.recipe.dieInset != null && x.owner === owner).map((x) => x.id));
+    const base = G.offset(die.path, -o.inset, 'miter', MITER_LIMIT);
+    if (!base.length) throw new Error(`The die is too small for a panel ${o.inset} in in from its edge.`);
+    const key = 'p' + doc.newId();
+    const rec = { ...recipeFrom(o), dieInset: o.inset, panel: key, content: [] };
+    const pieces = [{ path: base, finish: 'Frost', part: 'panel-fill' }, ...ringParts(base, o.style, o, null, 0)];
+    let at = die.id;
+    const made = [];
+    for (const p of pieces) {
+      const m = doc.add({ type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Die panel ' + p.part.replace('panel-', ''), stoneId: die.stoneId, owner, recipe: { ...rec } }, { front: at });
+      made.push(m); at = m.id;
+    }
+    const band = made.find((m) => m.part === 'panel-hardline') || made[made.length - 1];
+    return { faceId: made[0].id, bandId: band.id, panelId: key, ids: made.map((m) => m.id) };
+  });
 }
 
 // Stretching a panel: the panel is rebuilt at the new inner size with its lines at their true width; lettering
@@ -404,4 +453,4 @@ function unitBox(doc, u) {
   return doc.bbox(u.ids);
 }
 
-module.exports = { STYLES, PANEL_DEFAULTS, ringWidth, boxPieces, guidePieces, buildPanel, rescalePanel, spaceLines, spaceAcross, isPanelPart, panelParts, panelContent, partKey, contentIndex, unitsOf };
+module.exports = { diePanel, roundRect, STYLES, PANEL_DEFAULTS, ringWidth, boxPieces, guidePieces, buildPanel, rescalePanel, spaceLines, spaceAcross, isPanelPart, panelParts, panelContent, partKey, contentIndex, unitsOf };

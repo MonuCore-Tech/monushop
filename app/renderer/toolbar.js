@@ -26,7 +26,30 @@
       MS.run(`Finish ${name}`, () => { need(1, 'the shapes to finish'); const n = FT.applyFinish(MS.doc, MS.sel, name); MS.status(`${name} (ID ${core.finish.finishId(name)}) set on ${n} piece(s).`); });
     },
     engaged() { MS.run('Raised Letters', () => { need(1, 'the lettering'); const bg = T.lettering.buildEngaged(MS.doc, MS.sel, { margin: pr().engagedMargin }); MS.status(`Engaged background built (Frost) with letter-shaped holes; letters set to Polish.`); void bg; }); },
-    mirror() { MS.run('Mirror', () => { need(1, 'what to mirror'); const ids = T.layout.mirror(MS.doc, MS.sel); MS.select(ids); MS.status(`Mirrored copy made across the stone it sits on (${ids.length} piece(s)).`); }); },
+    // Mirror Copy asks which object to mirror from (click the die, a panel...); Shift-click mirrors across the stone
+    mirror(e) {
+      MS.run('Mirror', () => {
+        need(1, 'what to mirror');
+        if (e && e.shiftKey) { const ids = T.layout.mirror(MS.doc, MS.sel); MS.select(ids); MS.status(`Mirrored copy made across the stone it sits on (${ids.length} piece(s)).`); return; }
+        MS.mirrorSel = MS.sel.slice();
+        MS.canvas.setTool('mirrorFrom');
+        MS.status('Mirror Copy: click the object to mirror from (the die, a panel...). Esc to cancel.');
+      });
+    },
+    async diePanel() {
+      await MS.run('Die Panel', async () => {
+        need(1, 'the die');
+        const v = await askNumber('Die Panel', 'How far in from the die edge does the panel go (inches)?', pr().dieInset || 2);
+        if (v == null) return;
+        const r = T.panels.diePanel(MS.doc, MS.sel, { inset: v, hardLine: pr().hardLine || 0.09 });
+        MS.select([r.faceId]);
+        const b = MS.doc.bbox(MS.doc.get(r.faceId));
+        MS.status(`Die panel: frost face ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in, ${v} in in from the die, with its hard line. Stone Builder re-runs rebuild it.`);
+      });
+    },
+    revision() {
+      MS.run('Revision', () => { const r = core.commands.revision(MS.doc); MS.select([]); MS.status(`Revision: page copied to "${r.name}" (${r.count} objects). The original page is untouched.`); });
+    },
     reverse() { MS.run('Flip Sides', () => { need(1, 'what to move'); T.layout.reverseFacings(MS.doc, MS.sel); MS.status('Mirrored to the other side of the stone (stones, bevels and connectors stay put).'); }); },
     distribute() { if (!MS.sel.length) { MS.status('Space Evenly: select what to distribute first.', true); return; } MS.canvas.setTool('distribute'); MS.status('Space Evenly: click the first point.'); },
     fillGreyscale(e) {
@@ -163,7 +186,9 @@
     B('InsertDesign', 'AL', 'Art Library: search the design library by number, name or subject', () => tools.dialog('insertDesign')),
     B('AddVase', 'VS', 'Vases: put vase art on the base beside the die, both sides', () => tools.dialog('addVase')),
     B('CeramicPhoto', 'PH', 'Photo Seat: white face with a 0.09 in black seat ring, optional photo', () => tools.dialog('ceramicPhoto')),
-    B('MirrorObjects', 'MC', 'Mirror Copy: copy to the other side of the stone', () => tools.mirror()),
+    B('MirrorObjects', 'MC', 'Mirror Copy: click it, then click the object to mirror from (Shift = across the stone)', (e) => tools.mirror(e)),
+    B('DiePanel', 'DP', 'Die Panel: frost face inset from the die with its hard line, in one step', () => tools.diePanel()),
+    B('Revision', 'RV', 'Revision: copy this page to a new tab and work on the copy', () => tools.revision()),
     B('ReverseFacings', 'FL', 'Flip Sides: mirror to the opposite side of the stone each piece sits on (lettering stays readable)', () => tools.reverse()),
     B('QuickDistribute', 'SE', 'Space Evenly: then click two points; one object is centred, several get equal gaps', () => tools.distribute(), 'distribute'),
     ['Finishes'],

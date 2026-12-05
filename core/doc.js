@@ -274,4 +274,24 @@ class Doc {
   }
 }
 
-module.exports = { Doc, FORMAT, VERSION, transformRecipe };
+// After copying objects (Mirror Copy, Duplicate, Revision): links between the copies point at the copies.
+// idMap: old id -> new id. Panels get a new key per copy; a link to something that wasn't copied is dropped
+// (a copied panel never claims the original lettering), except stone links, which name the stone.
+function remapLinks(doc, copies, idMap) {
+  const keyMap = new Map();
+  const map = (id) => (idMap.has(id) ? idMap.get(id) : null);
+  for (const c of copies) {
+    if (typeof c.owner === 'string') {
+      const m = /^(text|shape) (\d+)$/.exec(c.owner);
+      if (m && map(Number(m[2])) != null) c.owner = `${m[1]} ${map(Number(m[2]))}`;
+    }
+    if (!c.recipe) continue;
+    const r = c.recipe = { ...c.recipe };
+    if (Array.isArray(r.texts)) r.texts = r.texts.map(map).filter((x) => x != null);
+    if (Array.isArray(r.content)) r.content = r.content.map(map).filter((x) => x != null);
+    if (r.areaId != null) r.areaId = map(r.areaId);
+    if (r.panel) { if (!keyMap.has(r.panel)) keyMap.set(r.panel, 'p' + doc.newId()); r.panel = keyMap.get(r.panel); }
+  }
+}
+
+module.exports = { Doc, FORMAT, VERSION, transformRecipe, remapLinks };

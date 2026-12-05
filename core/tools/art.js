@@ -133,23 +133,53 @@ function insertDesign(doc, shapes, opts = {}) {
 
 // Vases: vase art on the base top beside the die, a mirrored copy on the other side; replaces the
 // stone's Stone Builder placeholders. Warns (after the job) if it is wider than the base beside the die.
+// The stone vases go on: a picked stone part's stone, else the stone whose die (or base) the selection sits on,
+// else the newest stone
+function vaseStone(doc, selectedIds = []) {
+  const objs = doc.expand(selectedIds).map((id) => doc.get(id)).filter(Boolean);
+  const own = objs.find((o) => o.stoneId != null && /^(stone-|shade-|panel-connector|art-vase)/.test(o.part || ''));
+  if (own) return String(own.stoneId);
+  const sb = objs.length ? doc.bbox(objs.map((o) => o.id)) : null;
+  if (sb) {
+    for (const part of ['stone-die', 'stone-base']) {
+      for (const o of doc.objects.filter((x) => x.part === part && x.stoneId != null)) {
+        const b = G.bbox(o.path);
+        if (sb.cx >= b.x0 && sb.cx <= b.x1 && sb.cy >= b.y0 && sb.cy <= b.y1) return String(o.stoneId);
+      }
+    }
+  }
+  const ids = doc.stoneIds();
+  return ids.length ? ids[ids.length - 1] : null;
+}
+
 function addVase(doc, stoneId, shapes, opts = {}) {
   const die = doc.die(stoneId), base = doc.base(stoneId);
   if (!die || !base) throw new Error('The stone needs a die and a base for vases.');
   let warn = null;
   const res = doc.transaction('Vases', () => {
-    const items = opts.setFinishes === false ? shapes.map((s) => ({ path: s.path, finish: 'Polish' })) : finishReady(shapes);
-    const bb = G.unionBox(items.map((p) => G.bbox(p.path)));
+    // Set finishes off: the file's own fills and strokes are kept, as Art Library does
+    let items = opts.setFinishes === false ? shapes.map((s) => ({ path: s.path, finish: null, fill: s.fill || null, stroke: s.stroke || null })) : finishReady(shapes);
+    let bb = G.unionBox(items.map((p) => G.bbox(p.path)));
+    // sized to the stone's own vase (Stone Builder's vase length x height, 5 x 9 to start), not the file's size
+    const rec = die.recipe || {};
+    const size = opts.size || (opts.fit === 'none' ? null : { w: rec.vaseLength || 5, h: rec.vaseHeight || 9 });
+    if (size && bb.w > 0 && bb.h > 0) {
+      const sx = size.w / bb.w, sy = size.h / bb.h;
+      items = items.map((p) => ({ ...p, path: G.transform(p.path, [sx, 0, 0, sy, bb.x0 * (1 - sx), bb.y0 * (1 - sy)]) }));
+      bb = G.unionBox(items.map((p) => G.bbox(p.path)));
+    }
     const db = G.bbox(die.path), nb = G.bbox(base.path);
     const room = nb.x1 - db.x1;
     if (bb.w > room) warn = `Vase is ${bb.w.toFixed(2)} in wide; there's only ${room.toFixed(2)} in of base beside the die. Placed it anyway - resize or widen the base (one undo takes it out).`;
     const ids = [];
+    // the right vase is centred in the base beside the die; the left one is it mirrored about the die
+    const tx = db.x1 + (nb.x1 - db.x1) / 2;
     for (const side of [1, -1]) {
-      const tx = side > 0 ? db.x1 + (nb.x1 - db.x1) / 2 : db.x0 - (db.x0 - nb.x0) / 2;
       const made = items.map((p) => {
         let path = G.translate(p.path, tx - bb.cx, nb.y1 - bb.y0);
-        if (side < 0) path = G.mirrorX(path, tx).map(G.reverseSub);
-        return doc.add({ type: 'shape', path, part: 'art-vase', finish: p.finish, finishId: F.finishId(p.finish), stoneId, name: `Vase ${side > 0 ? 'right' : 'left'}` });
+        if (side < 0) path = G.mirrorX(path, db.cx).map(G.reverseSub);
+        const look = p.finish ? { finish: p.finish, finishId: F.finishId(p.finish) } : { finish: null, fill: p.fill, stroke: p.stroke };
+        return doc.add({ type: 'shape', path, part: 'art-vase', ...look, stoneId, name: `Vase ${side > 0 ? 'right' : 'left'}` });
       });
       doc.group(made.map((o) => o.id), 'Vase');
       ids.push(...made.map((o) => o.id));
@@ -184,4 +214,4 @@ function ceramicPhoto(doc, opts = {}) {
   });
 }
 
-module.exports = { FIT, MIN_FEATURE, REFERENCE_HEIGHT, CERAMIC, loadArt, finishReady, checkFinishReady, prepareLibraryItem, insertDesign, addVase, ceramicPhoto };
+module.exports = { vaseStone, FIT, MIN_FEATURE, REFERENCE_HEIGHT, CERAMIC, loadArt, finishReady, checkFinishReady, prepareLibraryItem, insertDesign, addVase, ceramicPhoto };

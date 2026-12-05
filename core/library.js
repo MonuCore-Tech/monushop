@@ -142,4 +142,16 @@ function page(results, n, perPage = 12) {
   return { page: p, pages, items: results.slice((p - 1) * perPage, p * perPage) };
 }
 
-module.exports = { LocalFolderSource, buildIndex, search, page, parseCsv };
+// Browse by folder: the online collection's folder (Religious, Floral...), or a local design's subject
+function folderOf(it) {
+  const f = it.folder || it.subject || it.category || '';
+  return String(f).trim() || 'Other';
+}
+function folders(items) {
+  const counts = new Map();
+  for (const it of items) { const f = folderOf(it); counts.set(f, (counts.get(f) || 0) + 1); }
+  return [...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }));
+}
+function inFolder(items, folder) { return folder ? items.filter((it) => folderOf(it) === folder) : items.slice(); }
+
+module.exports = { LocalFolderSource, buildIndex, search, page, parseCsv, folders, inFolder, folderOf };

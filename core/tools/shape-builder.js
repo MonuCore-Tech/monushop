@@ -95,6 +95,8 @@ function buildStone(doc, recipe, opts = {}) {
 
     // hold the old stone: remember its die box, its stacking spot and its chamfer/connector recipes
     let oldDie = null, oldIndex = -1, vcRecipe = null, fcRecipe = null;
+    const dpPart = replacing ? doc.objects.find((o) => o.recipe && o.recipe.dieInset != null && o.owner === `stone ${sid}`) : null;
+    const dpRecipe = dpPart ? { ...dpPart.recipe, inset: dpPart.recipe.dieInset } : null;
     const held = replacing ? doc.objects.filter((o) => heldBy(o, sid)) : [];
     for (const o of held) {
       if (o.part === 'stone-die') { oldDie = { ...o, box: G.bbox(o.path) }; oldIndex = doc.indexOf(o.id); }
@@ -181,6 +183,7 @@ function buildStone(doc, recipe, opts = {}) {
       // the stone's chamfer and connector are redrawn on the new outline with their own settings
       if (vcRecipe) { try { CH.applyChamfer(doc, newDie, vcRecipe); } catch (e) { /* too small for it now */ } }
       if (fcRecipe) { try { CH.applyConnector(doc, newDie, fcRecipe); } catch (e) { /* too small for it now */ } }
+      if (dpRecipe) { try { require('./panels').diePanel(doc, [newDie.id], dpRecipe); } catch (e) { /* too small for it now */ } }
     }
     return { stoneId: sid, dieId: newDie.id, ids: doc.objects.filter((x) => String(x.stoneId) === sid).map((x) => x.id), replaced: replacing };
   });

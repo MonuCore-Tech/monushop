@@ -21,6 +21,18 @@ const DEFAULT_RECIPE = {
   applyFills: true,
 };
 
+// Base lengths go in 6 in steps (the shop's rule). With vases, the base is long enough that each vase has
+// 1 in clear on both sides beside the die, rounded up to the next 6 in step; a base already long enough is kept.
+const BASE_STEP = 6;
+const VASE_CLEAR = 1; // GUESS (from the shop lengthening 48 to 54 for 5 in vases on a 36 in die): confirm
+function suggestBaseLength(r) {
+  const cur = r.baseLength || 0;
+  if (!r.addVases) return cur;
+  const need = (r.dieLength || 0) + 2 * ((r.vaseLength || 5) + 2 * VASE_CLEAR);
+  if (cur >= need) return cur;
+  return Math.ceil(need / BASE_STEP - 1e-9) * BASE_STEP;
+}
+
 function normalize(r) {
   const out = { ...DEFAULT_RECIPE, ...(r || {}) };
   if (!STYLES.includes(out.style)) throw new Error(`Unknown top style "${out.style}"`);
@@ -222,4 +234,4 @@ function parseVendorSize(text) {
   return { width: w, thickness: d, height: h };
 }
 
-module.exports = { STYLES, SHOULDERS, DEFAULT_RECIPE, normalize, pickStyle, dieOutline, shoulderFaces, buildStoneGeometry, summary, problem, parseInches, parseVendorSize };
+module.exports = { BASE_STEP, VASE_CLEAR, suggestBaseLength, STYLES, SHOULDERS, DEFAULT_RECIPE, normalize, pickStyle, dieOutline, shoulderFaces, buildStoneGeometry, summary, problem, parseInches, parseVendorSize };

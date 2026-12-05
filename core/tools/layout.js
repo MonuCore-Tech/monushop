@@ -1,25 +1,28 @@
 'use strict';
 // Mirror Copy, Flip Sides, Space Evenly — each works per stone (a drawing can hold several).
 const G = require('../geom');
-const { transformRecipe } = require('../doc');
+const { transformRecipe, remapLinks } = require('../doc');
 
-// The stone a selection sits on: its Stone Builder die, else the smallest closed shape around it, else the biggest on the page
+// The stone a selection sits on: its Stone Builder die (or the die of the base it sits on), else the largest
+// filled shape behind it (a hand-drawn stone, not a panel on it), else the biggest shape on the page
 function stoneAxis(doc, ids) {
   const sel = new Set(doc.expand(ids));
   const sb = doc.bbox([...sel]);
   if (!sb) return 0;
-  const dies = doc.objects.filter((o) => o.part === 'stone-die');
-  for (const d of dies) {
-    const b = G.bbox(d.path);
-    if (sb.cx >= b.x0 && sb.cx <= b.x1 && sb.cy >= b.y0 && sb.cy <= b.y1) return b.cx;
+  const inside = (b) => sb.cx >= b.x0 && sb.cx <= b.x1 && sb.cy >= b.y0 && sb.cy <= b.y1;
+  for (const d of doc.objects.filter((o) => o.part === 'stone-die')) { const b = G.bbox(d.path); if (inside(b)) return b.cx; }
+  for (const base of doc.objects.filter((o) => o.part === 'stone-base' && o.stoneId != null)) {
+    const die = doc.die(base.stoneId);
+    if (die && inside(G.bbox(base.path))) return G.bbox(die.path).cx;
   }
-  let best = null, bestA = Infinity, biggest = null, bigA = -1;
+  let best = null, bestA = -1, biggest = null, bigA = -1;
   for (const o of doc.objects) {
     if (sel.has(o.id) || o.type !== 'shape') continue;
     const b = G.bbox(o.path); if (!b) continue;
     const a = b.w * b.h;
     if (a > bigA) { bigA = a; biggest = b; }
-    if (b.x0 <= sb.x0 && b.x1 >= sb.x1 && b.y0 <= sb.y0 && b.y1 >= sb.y1 && a < bestA) { best = b; bestA = a; }
+    const filled = !!(o.finish || o.fill);
+    if (filled && b.x0 <= sb.x0 && b.x1 >= sb.x1 && b.y0 <= sb.y0 && b.y1 >= sb.y1 && a > bestA) { best = b; bestA = a; }
   }
   return (best || biggest || sb).cx;
 }
@@ -36,14 +39,24 @@ function mirrorObj(o, axis) {
   } else if (o.type === 'image') o.x = 2 * axis - o.x - o.w;
 }
 
-// Copy to the other side of the stone the selection sits on (or around axisX if given)
-function mirror(doc, ids, axisX) {
+// Copy to the other side of the object the shop picks to mirror from (opts.fromId: the die, a panel...), or
+// around opts.axisX / a number, or else across the stone the selection sits on.
+function mirror(doc, ids, opts) {
+  const o0 = typeof opts === 'number' ? { axisX: opts } : opts || {};
   return doc.transaction('Mirror Copy', () => {
-    const src = doc.expand(ids).map((id) => doc.get(id));
+    const src = doc.expand(ids).map((id) => doc.get(id)).filter(Boolean);
+    if (!src.length) throw new Error('Select what to mirror first.');
     const sb = doc.bbox(src.map((o) => o.id));
-    const axis = axisX != null ? axisX : stoneAxis(doc, ids);
+    let axis;
+    if (o0.fromId != null) {
+      const from = doc.get(o0.fromId);
+      if (!from) throw new Error('Click the object to mirror from (the die, a panel...).');
+      if (src.some((o) => o.id === from.id)) throw new Error('Pick another object to mirror from - not one of the pieces being mirrored.');
+      axis = doc.bbox(from).cx;
+    } else axis = o0.axisX != null ? o0.axisX : stoneAxis(doc, ids);
     const groupMap = {};
     const made = [];
+    const idMap = new Map();
     for (const o of src) {
       const c = JSON.parse(JSON.stringify(o));
       delete c.id;
@@ -51,8 +64,9 @@ function mirror(doc, ids, axisX) {
       // flip around the selection's centre, then put it on the far side of the axis
       mirrorObj(c, sb.cx);
       if (c.type === 'shape') { c.path = G.translate(c.path, 2 * axis - 2 * sb.cx, 0); transformRecipe(c, [1, 0, 0, 1, 2 * axis - 2 * sb.cx, 0]); } else c.x += 2 * axis - 2 * sb.cx;
-      made.push(doc.add(c));
+      const m = doc.add(c); made.push(m); idMap.set(o.id, m.id);
     }
+    remapLinks(doc, made, idMap); // a copied raised-letter background follows the copied lettering
     return made.map((m) => m.id);
   });
 }

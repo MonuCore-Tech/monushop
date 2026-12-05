@@ -7,10 +7,18 @@ const L = require('./tools/lettering');
 const P = require('./tools/panels');
 const FT = require('./tools/finish-tools');
 
+// Pieces drawn from a die (its chamfer and shoulder faces, connector and die panel) that aren't picked themselves
+function dieDependents(doc, ids) {
+  const picked = new Set(ids);
+  const keys = new Set(ids.map((id) => doc.get(id)).filter((o) => o && o.part === 'stone-die' && o.stoneId != null).map((o) => String(o.stoneId)));
+  if (!keys.size) return [];
+  return doc.objects.filter((o) => !picked.has(o.id) && o.stoneId != null && keys.has(String(o.stoneId)) &&
+    (/^shade-/.test(o.part || '') || o.part === 'panel-connector' || (o.recipe && o.recipe.dieInset != null)));
+}
 function move(doc, ids, dx, dy) {
   return doc.transaction('Move', () => {
     const all = doc.expand(ids);
-    doc.move(all, dx, dy);
+    doc.move([...all, ...dieDependents(doc, all).map((o) => o.id)], dx, dy); // the die's own pieces come along
     L.refreshEngaged(doc, all);
   });
 }
@@ -31,11 +39,30 @@ function scale(doc, ids, sx, sy, cx, cy, opts = {}) {
         done.backgrounds.forEach((id) => { handled.add(id); bgs.add(id); });
       }
     }
-    const rest = all.filter((id) => !handled.has(id) && doc.get(id));
+    const deps = dieDependents(doc, all);
+    const depIds = new Set(deps.map((o) => o.id));
+    // shoulder faces have no settings to redraw from: they stretch with the die; the rest is redrawn below
+    const stretch = deps.filter((o) => o.part === 'shade-face').map((o) => o.id);
+    const rest = [...all.filter((id) => !handled.has(id) && doc.get(id) && !depIds.has(id)), ...stretch];
     doc.scale(rest, sx, sy, cx, cy, opts);
+    // a stretched die: its chamfer, connector and die panel are redrawn on the new outline from their own settings
+    redrawOnDies(doc, all, deps);
     if (opts.keepLines !== false) FT.rebuildBands(doc, rest);
     L.refreshEngaged(doc, all.filter((id) => doc.get(id) && !bgs.has(id)));
   });
+}
+function redrawOnDies(doc, ids, deps) {
+  if (!deps.length) return;
+  const CH = require('./tools/chamfer');
+  for (const die of ids.map((id) => doc.get(id)).filter((o) => o && o.part === 'stone-die' && o.stoneId != null)) {
+    const mine = deps.filter((o) => String(o.stoneId) === String(die.stoneId));
+    const vc = mine.find((o) => o.part === 'shade-chamfer' && o.recipe);
+    const fc = mine.find((o) => o.part === 'panel-connector' && o.recipe);
+    const dp = mine.find((o) => o.recipe && o.recipe.dieInset != null);
+    if (vc) { try { CH.applyChamfer(doc, die, vc.recipe); } catch (e) { /* too small for it now: left as it was */ } }
+    if (fc) { try { CH.applyConnector(doc, die, fc.recipe); } catch (e) { /* too small for it now */ } }
+    if (dp) { try { P.diePanel(doc, [die.id], { ...dp.recipe, inset: dp.recipe.dieInset }); } catch (e) { /* too small for it now */ } }
+  }
 }
 function moveNode(doc, id, sub, seg, dx, dy) {
   return doc.transaction('Edit Node', () => {
@@ -48,13 +75,15 @@ function duplicate(doc, ids, dx = 0.5, dy = -0.5) {
   return doc.transaction('Duplicate', () => {
     const made = [];
     const gmap = {};
+    const idMap = new Map();
     for (const id of doc.expand(ids)) {
       const o = doc.get(id);
       const c = JSON.parse(JSON.stringify(o)); delete c.id;
       if (o.group) { gmap[o.group] = gmap[o.group] || doc.group([], doc.groups[o.group] && doc.groups[o.group].name); c.group = gmap[o.group]; }
-      made.push(doc.add(c));
+      const m = doc.add(c); made.push(m); idMap.set(o.id, m.id);
     }
-    doc.move(made, dx, dy);
+    require('./doc').remapLinks(doc, made, idMap); // copied raised-letter backgrounds and panels follow the copies
+    doc.move(made.map((m) => m.id), dx, dy);
     return made.map((m) => m.id);
   });
 }
@@ -152,4 +181,27 @@ function setGrain(doc, ids, angle, offset) {
   });
 }
 
-module.exports = { setGrain, move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };
+// Revision: copy the page being worked on to a new tab ("<page> Rev 2", "Rev 3"...), with every object, group,
+// stone link and panel/lettering link, under new ids; the copy becomes the page being worked on.
+function revision(doc) {
+  return doc.transaction('Revision', () => {
+    const src = doc.page;
+    const root = String(src.name).replace(/\s+Rev \d+$/, '');
+    let n = 2;
+    const names = new Set(doc.pages.map((p) => p.name));
+    while (names.has(`${root} Rev ${n}`)) n++;
+    const objs = src.objects.map((o) => JSON.parse(JSON.stringify(o)));
+    doc.addPage(`${root} Rev ${n}`);
+    const gmap = {}, idMap = new Map(), made = [];
+    for (const c of objs) {
+      const oldId = c.id; delete c.id;
+      if (c.group) { gmap[c.group] = gmap[c.group] || doc.group([], doc.groups[c.group] ? doc.groups[c.group].name : 'Group'); c.group = gmap[c.group]; }
+      const m = doc.add(c); made.push(m); idMap.set(oldId, m.id);
+    }
+    require('./doc').remapLinks(doc, made, idMap);
+    if (src.size) doc.page.size = { ...src.size };
+    return { page: doc.pageIndex, name: doc.page.name, count: made.length };
+  });
+}
+
+module.exports = { revision, setGrain, move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };
