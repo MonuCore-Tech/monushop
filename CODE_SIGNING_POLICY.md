@@ -24,6 +24,7 @@ MonuShop works on your own computer. Your jobs, drawings, art and settings stay 
 It only connects to the internet in these cases:
 
 - **Update check:** shortly after it starts (can be turned off in File > Settings) and when you choose Help > Check for Updates, it reads this repository's public Releases page to see whether a newer version exists. Nothing about you or your work is sent. It downloads an update only after you say yes, and installs it only after you say yes again.
+- **Online art (optional):** only when you open the Online tab in the Art Library, it reads the public list of free MonuClip designs, the previews you scroll to, and the designs you click — one at a time, from GitHub's public file service. Nothing about you or your work is sent.
 - **MixFont fonts (optional):** only when you choose "Make a Font with MixFont", it sends the font description you typed to the MixFont service using **your own** MixFont API key, and downloads the finished font. Nothing else is sent.
 
 No other information is transferred to any networked system unless you ask for it.

@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, safeStorage } = require('electron');
 const mixfont = require('./mixfont');
+const onlineArt = require('./online-art');
 
 // ---------- updates (GitHub Releases of MonuCore-Tech/monushop) ----------
 // Nothing is downloaded or installed without the user saying yes.
@@ -176,6 +177,11 @@ ipcMain.handle('mixfont:generate', async (e, o) => {
   const r = await mixfont.generate(app, safeStorage, o, (status, pct) => { if (win && !win.isDestroyed()) win.webContents.send('mixfont:progress', status, pct); });
   return r;
 });
+// online art (free MonuClip collection): catalog, previews and single designs, only on request
+const artCache = () => path.join(app.getPath('userData'), 'online-art');
+ipcMain.handle('art:catalog', () => onlineArt.catalog(artCache()));
+ipcMain.handle('art:thumb', (e, item) => onlineArt.thumb(artCache(), item));
+ipcMain.handle('art:get', (e, folder, item) => onlineArt.getDesign(folder, item));
 ipcMain.on('app:close', () => {
   allowClose = true;
   if (pendingInstall && autoUpdater) { setImmediate(() => autoUpdater.quitAndInstall(false, true)); return; }

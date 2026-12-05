@@ -1,7 +1,7 @@
 {
   "name": "monushop",
   "productName": "MonuShop",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Free stand-alone monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.",
   "main": "app/main.js",
   "private": true,

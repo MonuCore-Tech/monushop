@@ -72,6 +72,10 @@ test/               acceptance suite, unit tests, our own stand-in test art
 scripts/            test runner, icon maker
 ```
 
+## Free online art
+
+Art Library → **Online** browses the free MonuClip stencil collection ([MonuCore-Tech/monuclip-art](https://github.com/MonuCore-Tech/monuclip-art), CC0). Search, see the preview, and click to download just that design into your library folder (`online/` inside it). New designs since your last look are marked NEW.
+
 ## Granite fill spec
 
 A granite library is a folder with one subfolder per granite. Each holds `granite.json`:

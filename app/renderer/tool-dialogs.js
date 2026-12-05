@@ -283,7 +283,64 @@
     const pager = el('span', {});
     let results = [], pageNo = 1;
     let dlg = null;
+    // ---- online (free MonuClip collection): catalog read once per opening, designs fetched one at a time
+    let mode = 'local';
+    let online = null; // { items, fromCache, updated }
+    let newIds = new Set();
+    const tabLocal = el('button', { class: 'primary', onclick: () => setMode('local') }, 'On this computer');
+    const tabOnline = el('button', { onclick: () => setMode('online') }, 'Online (free MonuClip art)');
+    const newOnly = el('label', { class: 'note hidden' }, el('input', { type: 'checkbox', onchange: () => find() }), ' only new art');
+    function downloadFolder() {
+      const lib = MS.folders().library;
+      if (lib && fs.existsSync(lib)) return lib;
+      return path.join(MS.os.homedir(), 'MonuShop Assets', 'monuclip-svg');
+    }
+    async function setMode(m) {
+      mode = m;
+      tabLocal.className = m === 'local' ? 'primary' : '';
+      tabOnline.className = m === 'online' ? 'primary' : '';
+      newOnly.classList.toggle('hidden', m !== 'online');
+      if (m === 'online' && !online) {
+        info.textContent = 'Reading the online art list...'; gridEl.innerHTML = '';
+        try {
+          const r = await MS.ipc.invoke('art:catalog');
+          online = { items: (r.catalog && r.catalog.items) || [], fromCache: r.fromCache, updated: r.catalog && r.catalog.updated };
+          const seen = new Set(MS.settings.onlineArtSeen || []);
+          newIds = new Set(seen.size ? online.items.filter((it) => !seen.has(it.id)).map((it) => it.id) : []);
+          MS.settings.onlineArtSeen = online.items.map((it) => it.id); MS.saveSettings();
+        } catch (e) { info.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); return; }
+      }
+      find();
+    }
+    function showOnline() {
+      gridEl.innerHTML = '';
+      const pg = core.library.page(results, pageNo, 12);
+      pageNo = pg.page;
+      const lib = downloadFolder();
+      info.textContent = `${results.length} of ${online.items.length} free designs${newIds.size ? ` (${newIds.size} new since your last look)` : ''}${online.fromCache ? ' - offline, showing the last list' : ''}. Click one to download just that design and bring it in. Free to use (CC0).`;
+      pager.textContent = ` Page ${pg.page} of ${pg.pages} `;
+      for (const it of pg.items) {
+        const img = el('img', { alt: it.name, style: 'max-width:136px;max-height:128px' });
+        MS.ipc.invoke('art:thumb', it).then((f) => { if (f) img.src = fileUrl(f); }).catch(() => { img.replaceWith(el('div', { style: 'font-size:14px' }, it.name)); });
+        const have = fs.existsSync(path.join(lib, 'online', String(it.folder || it.category).replace(/[^\w -]+/g, '').trim() || 'Other', `${it.id}.svg`));
+        gridEl.append(el('div', {
+          class: 'picker-cell', title: `${it.category} / ${it.name}${have ? ' (already on this computer)' : ''}`,
+          onclick: async () => {
+            try {
+              dlg.msg(`Downloading ${it.id}...`);
+              const file = await MS.ipc.invoke('art:get', lib, it);
+              if (!MS.settings.libraryFolder && !(MS.folders().library && fs.existsSync(MS.folders().library))) { MS.settings.libraryFolder = lib; }
+              libraryIndex(true);
+              const m = insertFromFile(file, it.name, setF.checked);
+              MS.settings.insertDesign = { setFinishes: setF.checked, lastSearch: q.value }; MS.saveSettings();
+              dlg.msg(m); dlg.close();
+            } catch (e) { dlg.msg(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true); }
+          },
+        }, img, el('div', {}, `${newIds.has(it.id) ? 'NEW ' : ''}${have ? '✓ ' : ''}${it.id} ${it.name}`)));
+      }
+    }
     function show() {
+      if (mode === 'online') { if (online) showOnline(); return; }
       gridEl.innerHTML = '';
       const index = libraryIndex();
       const folder = MS.folders().library;
@@ -307,9 +364,19 @@
         }, pic, el('div', {}, `${it.number ? it.number + ' ' : ''}${it.name}`)));
       }
     }
-    function find() { const index = libraryIndex(); results = core.library.search(index, q.value); pageNo = 1; show(); }
+    function find() {
+      if (mode === 'online') {
+        if (!online) return;
+        const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const onlyNew = newOnly.querySelector('input').checked;
+        results = online.items.filter((it) => (!onlyNew || newIds.has(it.id)) && words.every((w) => `${it.id} ${it.name} ${it.category} ${(it.tags || []).join(' ')}`.toLowerCase().includes(w)));
+        pageNo = 1; show(); return;
+      }
+      const index = libraryIndex(); results = core.library.search(index, q.value); pageNo = 1; show();
+    }
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
     const body = el('div', {},
+      el('div', { class: 'row' }, tabLocal, tabOnline, newOnly),
       el('div', { class: 'row' }, q, el('button', { class: 'primary', onclick: find }, 'Find'),
         el('button', { onclick: () => { pageNo--; show(); } }, 'Prev'), pager, el('button', { onclick: () => { pageNo++; show(); } }, 'Next')),
       el('div', { class: 'row' }, el('label', {}, setF, ' Set finishes (black = blast line, rest Frost)')),
