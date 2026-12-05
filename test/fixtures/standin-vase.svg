@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stand-in vase art for MonuShop's tests (our own drawing): 5 x 9 in tapered vase outline. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="5in" height="9in" viewBox="0 0 500 900">
+  <path fill="#000" d="M0 0 L500 0 L420 900 L80 900 Z M40 30 L460 30 L392 870 L108 870 Z" fill-rule="evenodd"/>
+  <path fill="#e5e5e5" d="M40 30 L460 30 L392 870 L108 870 Z"/>
+</svg>

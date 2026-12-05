@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' file:">
+  <title>MonuShop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <div id="propbar">
+      <span class="pb-group">
+        <label title="Centre of the selection, left/right, in inches">X <input id="pb-x" class="num" type="text"></label>
+        <label title="Centre of the selection, up/down, in inches (die bottom = 0)">Y <input id="pb-y" class="num" type="text"></label>
+        <label title="Width of the selection in inches (fractions like 1 1/2 are fine)">W <input id="pb-w" class="num" type="text"></label>
+        <label title="Height of the selection in inches">H <input id="pb-h" class="num" type="text"></label>
+        <label title="Keep proportions when typing W or H, or when dragging a corner"><input id="pb-lock" type="checkbox" checked> Keep proportions</label>
+      </span>
+      <span class="pb-group">
+        <label title="Font for new lettering">Font <select id="pb-font"></select></label>
+        <button id="pb-newfont" title="Make a new font with MixFont (AI)">New font...</button>
+        <label title="Capital height for new lettering, inches">Letter height <input id="pb-cap" class="num" type="text" value="1.5"></label>
+      </span>
+      <span class="pb-group">
+        <button id="pb-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="pb-redo" title="Redo (Shift+Ctrl+Z)">Redo</button>
+        <button id="pb-zoomin" title="Zoom in">+</button>
+        <button id="pb-zoomout" title="Zoom out">-</button>
+        <button id="pb-fit" title="Fit the drawing in the window">Fit</button>
+        <button id="pb-view" title="Switch between the finish map and the granite view">Granite view</button>
+      </span>
+    </div>
+    <div id="main">
+      <div id="toolbar"></div>
+      <div id="canvas-wrap">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+          <g id="grid"></g>
+          <g id="world"></g>
+          <g id="overlay"></g>
+          <rect id="marquee" class="hidden"></rect>
+        </svg>
+        <div id="granite-view" class="hidden"></div>
+        <div id="dockers"></div>
+      </div>
+      <div id="side">
+        <section>
+          <h3>Pages</h3>
+          <div id="pages"></div>
+        </section>
+        <section>
+          <h3>Layers</h3>
+          <div id="layers"></div>
+          <div class="row">
+            <button id="layer-add" title="Add a new layer">Add layer</button>
+            <button id="layer-move" title="Move the selection to the active layer">Move selection here</button>
+          </div>
+        </section>
+        <section>
+          <h3>Finish map</h3>
+          <div id="legend"></div>
+        </section>
+        <section id="granite-section">
+          <h3>Granite</h3>
+          <select id="granite-pick"></select>
+          <div id="granite-note" class="note"></div>
+        </section>
+      </div>
+    </div>
+    <div id="statusbar">
+      <span id="status-msg">Ready.</span>
+      <span id="status-tool"></span>
+      <span id="status-pos"></span>
+      <span id="status-zoom"></span>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+
+  <script src="state.js"></script>
+  <script src="canvas.js"></script>
+  <script src="dialogs.js"></script>
+  <script src="tool-dialogs.js"></script>
+  <script src="panels.js"></script>
+  <script src="icons.js"></script>
+  <script src="toolbar.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

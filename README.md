@@ -1,0 +1,84 @@
+# MonuShop
+
+A free, stand-alone monument designer for the monument industry. It takes a job from order to stencil: build the stone, letter it, bring in art, set finishes, proof it, and send the cut file to the stencil cutter (any HPGL sign-shop cutter, roll or flatbed). It runs on the shop PC; no other design program is needed.
+
+- **How every tool works, the finish map and the shop numbers:** [docs/SPEC.md](docs/SPEC.md)
+
+## Install (shop PC, Windows)
+
+1. Run `MonuShop Setup <version>.exe` (built by `npm run dist:win`, found in `dist/`). It is not code-signed yet, so Windows SmartScreen may ask you to confirm ("More info" → "Run anyway").
+2. Start MonuShop. Open **File > Settings** and point it at your own folders:
+   - **Assets folder** — the folder holding `monuclip-svg/` (MonuClip stencil SVGs with `metadata/index.csv` and `previews/`) and your fonts (`mixfont/` or `fonts/`, OTF/TTF).
+   - **Cut files folder** — where `.plt` files are written.
+   - **Granite library** (optional, proofs) — one folder per granite with `granite.json` (see "Granite fill spec").
+3. **Cutter:** pick the *USB roll cutter* profile (or *Generic HPGL*). For USB, share the cutter as a Windows printer (Generic / Text Only driver) and type its share name (e.g. `\\localhost\Cutter`) as the port; for serial pick the COM port; for a network cutter type its address (raw TCP 9100). Do a test cut first.
+4. **Self-check (optional):** from a Command Prompt run `MonuShop.exe --smoke` in the install folder. It runs a full sample job inside the program on its own sample art and closes, with exit code 0 when everything worked.
+
+Nothing in the program is tied to one shop: shop numbers (0.09 hard line, 3/8 raised-letter margin, panel spacing…) are editable presets, and every folder is chosen by the shop. No account is needed. The only key is optional: a shop's own MixFont API key for making AI fonts, typed into Settings and kept encrypted on that PC only.
+
+## Run from source (Mac or Windows)
+
+Needs Node.js 20 or newer.
+
+```
+npm install
+npm start                 # opens the program
+```
+
+## Tests
+
+```
+npm test                  # the acceptance suite: PASS / FAIL / BLOCKED per test and a score line
+npm run unit              # importer, proof and MixFont-client tests
+npm run smoke             # start-up check: runs the full job through the window and exits
+```
+
+- **BLOCKED** means the test needs something this machine doesn't have (fonts, a real cutter, the shop PC). It is not counted as a pass.
+- `MONUSHOP_SKIP_INSTALLER=1 npm test` skips building the installer.
+- Point the tests at your assets with `MONUSHOP_ASSETS=/path/to/monushop-assets`.
+
+## Build the installer
+
+```
+npm run dist:win          # dist/MonuShop Setup <version>.exe
+npm run dist:mac          # dist/mac*/MonuShop.app, for testing
+```
+
+## Layout
+
+```
+app/                the desktop window: canvas, toolbars, dialogs, menus, saving, MixFont client
+core/               all the drawing logic, no window needed (also what the tests drive)
+  geom.js           paths, bezier math, weld/trim/intersect/offset
+  finish.js         the finish map (fill IDs and grays, shared with MonuDraw)
+  stone.js          Stone Builder geometry (serp, half serp, roof, oval, flat; shoulders; faces)
+  panel-shapes.js   panel outlines (rectangle, oval, circle, hexagon, octagon, heart, pentagon, pyramid, star)
+  text.js fonts.js  live lettering by true capital height; any OTF/TTF plus a built-in block font
+  doc.js            the job: pages, layers, groups, finish tags, undo, save/open (.monushop)
+  commands.js       select/move/scale/nodes/booleans/arrange
+  tools/            stone, corner bevel & connector, panels & spacing, lettering & raised letters,
+                    finish tools, layout (mirror/flip/space evenly), art (art library, vases, photo seat)
+  library.js        the MonuClip design library (index, search, previews)
+  cut/              cut page, cut check, open ends/doubles/specks, join lines, HPGL writer/reader, cutter profiles, send
+  io/               SVG / DXF / .ai import, DXF export (R12, inches, TEXT/PANELS/ART/DIE/BASE layers)
+  proof/            finish-map and granite proofs: SVG, PDF, JPG
+test/               acceptance suite, unit tests, our own stand-in test art
+scripts/            test runner, icon maker
+```
+
+## Granite fill spec
+
+A granite library is a folder with one subfolder per granite. Each holds `granite.json`:
+
+```json
+{ "name": "Georgia Gray", "tileInches": 12,
+  "finishes": { "polish": "polish.jpg", "frost": "frost.jpg", "rough": "rough.jpg", "starburst": "starburst.jpg" } }
+```
+
+`tileInches` is the true width of the sample, so tiles are laid at real size. One seamless image per finish. Black and White stay solid; Rock Pitch and Rough Rock use `rough`; Starburst falls back to `rough` when a granite has none.
+
+## License
+
+MonuShop is free software under the [MIT License](LICENSE): use it, change it, share it, even sell it. It comes **as is, with no warranty** — check every proof and cut file before cutting stone; the authors are not liable for any damage or loss.
+
+Art (MonuClip), fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuShop" is the project's name — forks are welcome under a different name.

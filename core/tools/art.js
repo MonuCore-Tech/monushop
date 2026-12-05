@@ -1,0 +1,172 @@
+'use strict';
+// Art Library (fit 85% of the selected shape, finish-ready on the way in), the finish-ready check for
+// library art, Vases (follows the base) and Photo Seat.
+const G = require('../geom');
+const F = require('../finish');
+
+const FIT = 0.85;
+const MIN_FEATURE = 0.09;
+const REFERENCE_HEIGHT = 6; // GUESS: library art without a physical size is checked at 6 in tall
+const CERAMIC = { w: 3, h: 4, ring: 0.09 }; // GUESS: confirm the shop's standard ceramic sizes
+
+function loadArt(file, text) {
+  if (/\.dxf$/i.test(file)) {
+    const { importDxf } = require('../io/dxf');
+    const r = importDxf(text);
+    return { shapes: r.shapes.map((s) => ({ path: s.path, fill: s.closed ? '#000000' : null, stroke: s.closed ? null : { width: 0.01, color: '#000000' }, closed: s.closed })), warnings: r.warnings || [] };
+  }
+  if (/\.ai$/i.test(file)) { const { importAi } = require('../io/ai-import'); return importAi(text); }
+  const { importSvg } = require('../io/svg-import');
+  return importSvg(typeof text === 'string' ? text : text.toString('utf8'));
+}
+
+// Library art rule: black line work -> Black blast line, everything else Frost, outlines removed.
+// Stroke-only line work becomes a cuttable band (Black) so nothing reaches the stencil as an outline.
+// opts.scale: inches per art unit at the size it will be cut; pieces under 0.09 in both ways at that size
+// are dropped (they blow out in the blast) and counted in out.removed.
+function finishReady(shapes, opts = {}) {
+  const out = [];
+  out.removed = 0;
+  const scale = opts.scale || 0;
+  const despeckle = (path) => {
+    if (!scale) return path;
+    const keep = path.filter((sp) => { const b = G.bbox([sp]); return !(b && b.w * scale < MIN_FEATURE && b.h * scale < MIN_FEATURE); });
+    out.removed += path.length - keep.length;
+    return keep;
+  };
+  for (const s of shapes) {
+    const hasFill = !!s.fill;
+    if (hasFill) {
+      // a filled path is closed by the fill (SVG rule), so close it for cutting
+      const path = despeckle(s.path.map((sp) => ({ ...sp, closed: true })));
+      const fin = F.isDarkColor(F.parseColor(s.fill)) ? 'Black' : 'Frost';
+      if (path.length) out.push({ path, finish: fin });
+    } else if (s.stroke && s.stroke.width > 0) {
+      const path = despeckle(G.strokeToShape(s.path, Math.max(s.stroke.width, 0), 'round', 'round'));
+      if (path.length) out.push({ path, finish: 'Black', fromStroke: true });
+    }
+  }
+  return out;
+}
+
+// Finish-ready check (cut rules): closed shapes, finishes set, no outlines, nothing under 0.09 in
+function checkFinishReady(pieces, scale = 1) {
+  const problems = [];
+  let specks = 0, open = 0;
+  for (const p of pieces) {
+    if (!G.isClosed(p.path)) open++;
+    for (const sp of p.path) {
+      const b = G.bbox([sp]);
+      if (b && b.w * scale < MIN_FEATURE && b.h * scale < MIN_FEATURE) specks++;
+    }
+  }
+  if (!pieces.length) problems.push('no cuttable shapes');
+  if (open) problems.push(`${open} open shape(s)`);
+  if (specks) problems.push(`${specks} piece(s) under ${MIN_FEATURE} in`);
+  if (!pieces.some((p) => p.finish === 'Black')) problems.push('no black blast line found');
+  return { ok: problems.length === 0, problems, specks, open, count: pieces.length };
+}
+
+// Load + convert + check one library item. Returns { ok, problems, pieces, size }
+function prepareLibraryItem(item, text) {
+  const imp = loadArt(item.file, text);
+  const raw = G.unionBox(imp.shapes.map((s) => G.bbox(s.path)));
+  if (!raw || !(raw.h > 0)) return { ok: false, problems: ['nothing drawable in the file'], pieces: [], size: null, removed: 0, warnings: imp.warnings || [] };
+  const scale = REFERENCE_HEIGHT / raw.h;
+  const pieces = finishReady(imp.shapes, { scale });
+  const chk = checkFinishReady(pieces, scale);
+  return { ...chk, pieces, removed: pieces.removed, size: { w: raw.w, h: raw.h }, checkedAt: `${REFERENCE_HEIGHT} in tall`, warnings: imp.warnings || [] };
+}
+
+/**
+ * Art Library: brings art in grouped and named; with a target shape it is sized to 85% of it
+ * (width or height, whichever runs out first) and centred on it; else centred at (cx, cy) at full size.
+ * opts: { targetId, setFinishes=true, name, file, center:[x,y], part='art-design', stoneId }
+ */
+function insertDesign(doc, shapes, opts = {}) {
+  const setF = opts.setFinishes !== false;
+  return doc.transaction('Art Library', () => {
+    let bb = G.unionBox(shapes.map((s) => G.bbox(s.path)));
+    if (!bb) throw new Error('Nothing came in from that design.');
+    let k = 1, cx = opts.center ? opts.center[0] : 0, cy = opts.center ? opts.center[1] : 0;
+    const target = opts.targetId != null ? doc.get(opts.targetId) : null;
+    if (target) {
+      const tb = doc.bbox(target);
+      k = Math.min((FIT * tb.w) / bb.w, (FIT * tb.h) / bb.h);
+      cx = tb.cx; cy = tb.cy;
+    } else if (opts.height > 0) k = opts.height / bb.h;
+    // finish-ready at the size it lands: nothing under 0.09 in (counted, like Specks)
+    const items = setF ? finishReady(shapes, { scale: opts.despeckle === false ? 0 : k }) : shapes.map((s) => ({ path: s.path, fill: s.fill, stroke: s.stroke }));
+    const removed = items.removed || 0;
+    if (setF && items.length) {
+      // keep the fit exact after dropping specks: re-measure what's left
+      const nb = G.unionBox(items.map((p) => G.bbox(p.path)));
+      if (target) { const tb = doc.bbox(target); k = Math.min((FIT * tb.w) / nb.w, (FIT * tb.h) / nb.h); }
+      bb = nb;
+    }
+    const m = [k, 0, 0, k, cx - k * bb.cx, cy - k * bb.cy];
+    const made = items.map((p, i) => doc.add({
+      type: 'shape', path: G.transform(p.path, m), part: opts.part || 'art-design', stoneId: opts.stoneId != null ? opts.stoneId : (target ? target.stoneId : undefined),
+      finish: setF ? p.finish : null, finishId: setF ? F.finishId(p.finish) : null,
+      fill: setF ? null : p.fill || null, stroke: setF ? null : (p.stroke ? { ...p.stroke, width: p.stroke.width * k } : null),
+      name: `${opts.name || 'Design'} ${i + 1}`, recipe: opts.file ? { file: opts.file } : undefined,
+    }));
+    const gid = doc.group(made.map((o) => o.id), opts.name || 'Design');
+    return { groupId: gid, ids: made.map((o) => o.id), scale: k, removedSpecks: removed };
+  });
+}
+
+// Vases: vase art on the base top beside the die, a mirrored copy on the other side; replaces the
+// stone's Stone Builder placeholders. Warns (after the job) if it is wider than the base beside the die.
+function addVase(doc, stoneId, shapes, opts = {}) {
+  const die = doc.die(stoneId), base = doc.base(stoneId);
+  if (!die || !base) throw new Error('The stone needs a die and a base for vases.');
+  let warn = null;
+  const res = doc.transaction('Vases', () => {
+    const items = opts.setFinishes === false ? shapes.map((s) => ({ path: s.path, finish: 'Polish' })) : finishReady(shapes);
+    const bb = G.unionBox(items.map((p) => G.bbox(p.path)));
+    const db = G.bbox(die.path), nb = G.bbox(base.path);
+    const room = nb.x1 - db.x1;
+    if (bb.w > room) warn = `Vase is ${bb.w.toFixed(2)} in wide; there's only ${room.toFixed(2)} in of base beside the die. Placed it anyway - resize or widen the base (one undo takes it out).`;
+    const ids = [];
+    for (const side of [1, -1]) {
+      const tx = side > 0 ? db.x1 + (nb.x1 - db.x1) / 2 : db.x0 - (db.x0 - nb.x0) / 2;
+      const made = items.map((p) => {
+        let path = G.translate(p.path, tx - bb.cx, nb.y1 - bb.y0);
+        if (side < 0) path = G.mirrorX(path, tx).map(G.reverseSub);
+        return doc.add({ type: 'shape', path, part: 'art-vase', finish: p.finish, finishId: F.finishId(p.finish), stoneId, name: `Vase ${side > 0 ? 'right' : 'left'}` });
+      });
+      doc.group(made.map((o) => o.id), 'Vase');
+      ids.push(...made.map((o) => o.id));
+    }
+    doc.remove(doc.objects.filter((o) => o.part === 'stone-vase' && String(o.stoneId) === String(stoneId)).map((o) => o.id));
+    return ids;
+  });
+  return { ids: res, warning: warn };
+}
+
+// Photo Seat: oval (or the selected shape) with a white face and a 0.09 black hard-line seat ring
+function ceramicPhoto(doc, opts = {}) {
+  const w = opts.w || CERAMIC.w, h = opts.h || CERAMIC.h, ring = opts.ring || CERAMIC.ring;
+  return doc.transaction('Photo Seat', () => {
+    let frame = opts.frameId != null ? doc.get(opts.frameId) : null;
+    if (!frame) {
+      const [cx, cy] = opts.center || [0, 0];
+      frame = doc.add({ type: 'shape', path: G.ellipse(cx, cy, w / 2, h / 2) });
+    }
+    frame.name = 'Ceramic frame'; frame.part = 'ceramic-frame'; doc.setFinish(frame, 'White'); frame.stroke = null;
+    const ringObj = doc.add({ type: 'shape', path: G.ring(frame.path, 0, ring, 'round'), part: 'ceramic-ring', finish: 'Black', finishId: '0', name: 'Ceramic ring' }, { front: frame.id });
+    const ids = [ringObj.id, frame.id];
+    if (opts.photoId != null) {
+      const ph = doc.get(opts.photoId);
+      const fb = G.bbox(frame.path);
+      ph.x = fb.cx - ph.w / 2; ph.y = fb.cy - ph.h / 2; ph.clipTo = frame.id;
+      doc.orderFront(ph.id, frame.id);
+      ids.push(ph.id);
+    }
+    const gid = doc.group(ids, 'MonuShop Ceramic');
+    return { groupId: gid, frameId: frame.id, ringId: ringObj.id };
+  });
+}
+
+module.exports = { FIT, MIN_FEATURE, REFERENCE_HEIGHT, CERAMIC, loadArt, finishReady, checkFinishReady, prepareLibraryItem, insertDesign, addVase, ceramicPhoto };

@@ -1,0 +1,77 @@
+{
+  "name": "monushop",
+  "productName": "MonuShop",
+  "version": "0.1.0",
+  "description": "Free stand-alone monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.",
+  "main": "app/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/acceptance.js",
+    "acceptance": "node scripts/acceptance.js",
+    "unit": "node --test 'test/unit/*.test.js'",
+    "smoke": "electron . --smoke",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dir",
+    "icon": "node scripts/make-icon.js"
+  },
+  "dependencies": {
+    "clipper-lib": "6.4.2",
+    "jpeg-js": "0.4.4",
+    "opentype.js": "1.3.4"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.monucore.monushop",
+    "productName": "MonuShop",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/**",
+      "core/**",
+      "presets/**",
+      "package.json",
+      "LICENSE*",
+      "README.md",
+      "test/fixtures/standin-*.svg"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false,
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "identity": null,
+      "icon": "build/icon.png"
+    },
+    "fileAssociations": [
+      {
+        "ext": "monushop",
+        "name": "MonuShop job"
+      }
+    ]
+  },
+  "author": {
+    "name": "MonuCore-Tech"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MonuCore-Tech/monushop"
+  }
+}

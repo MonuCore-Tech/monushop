@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stand-in test art drawn for MonuShop's tests (our own, not MonuClip): a four-petal flower,
+     black blast lines with light frost interiors, the way MonuClip stencil art is built. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="4in" height="4in" viewBox="0 0 400 400">
+  <style>.line{fill:#000000}.frost{fill:#e6e6e6}</style>
+  <g transform="translate(200 200)">
+    <g id="petals">
+      <ellipse class="line" cx="0" cy="-95" rx="58" ry="92"/>
+      <ellipse class="frost" cx="0" cy="-95" rx="49" ry="83"/>
+      <ellipse class="line" cx="0" cy="-95" rx="58" ry="92" transform="rotate(90)"/>
+      <ellipse class="frost" cx="0" cy="-95" rx="49" ry="83" transform="rotate(90)"/>
+      <ellipse class="line" cx="0" cy="-95" rx="58" ry="92" transform="rotate(180)"/>
+      <ellipse class="frost" cx="0" cy="-95" rx="49" ry="83" transform="rotate(180)"/>
+      <ellipse class="line" cx="0" cy="-95" rx="58" ry="92" transform="rotate(270)"/>
+      <ellipse class="frost" cx="0" cy="-95" rx="49" ry="83" transform="rotate(270)"/>
+    </g>
+    <path class="line" d="M -16 -180 Q 0 -165 16 -180 L 10 -150 L -10 -150 Z"/>
+    <circle class="line" cx="0" cy="0" r="38"/>
+    <circle cx="0" cy="0" r="29" fill="rgb(230,230,230)"/>
+  </g>
+</svg>

@@ -1,0 +1,173 @@
+'use strict';
+// MonuShop desktop window (Electron main process).
+// The window shows app/renderer/index.html (local files only). The native menu sends commands to the
+// renderer over IPC; file dialogs and the settings file are handled here.
+// Smoke mode (--smoke): hidden window, the renderer runs the full job and reports back; we write the
+// result to MONUSHOP_SMOKE_OUT and exit 0 (ok) / 1 (failed) / 2 (timed out).
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, safeStorage } = require('electron');
+const mixfont = require('./mixfont');
+
+const appRoot = path.join(__dirname, '..');
+const core = require(path.join(appRoot, 'core'));
+const SMOKE = process.argv.includes('--smoke');
+
+let win = null;
+let allowClose = false;
+let recent = [];
+
+if (SMOKE) {
+  app.disableHardwareAcceleration();
+  // keep the smoke run away from the user's real settings
+  app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'monushop-smoke-user-')));
+}
+
+function settingsFile() { return path.join(app.getPath('userData'), 'settings.json'); }
+
+function send(cmd, arg) { if (win && !win.isDestroyed()) win.webContents.send('menu', cmd, arg); }
+
+function buildMenu() {
+  const mac = process.platform === 'darwin';
+  const item = (label, cmd, accelerator, extra = {}) => ({ label, accelerator, click: () => send(cmd), ...extra });
+  const template = [
+    ...(mac ? [{ label: 'MonuShop', submenu: [{ label: 'About MonuShop', click: () => send('about') }, { type: 'separator' }, { role: 'quit' }] }] : []),
+    {
+      label: 'File',
+      submenu: [
+        item('New', 'new', 'CmdOrCtrl+N'),
+        item('Open .monushop...', 'open', 'CmdOrCtrl+O'),
+        { label: 'Open Recent', submenu: recent.length ? recent.map((f) => ({ label: f, click: () => send('openRecent', f) })) : [{ label: '(none yet)', enabled: false }] },
+        { type: 'separator' },
+        item('Save', 'save', 'CmdOrCtrl+S'),
+        item('Save As...', 'saveAs', 'Shift+CmdOrCtrl+S'),
+        item('Save a Copy...', 'saveCopy'),
+        item('Revert to Saved', 'revert'),
+        { type: 'separator' },
+        item('Import SVG / DXF / AI...', 'import', 'CmdOrCtrl+I'),
+        { type: 'separator' },
+        item('Export DXF...', 'exportDxf'),
+        item('Export PDF proof...', 'exportPdf'),
+        item('Export JPG proof...', 'exportJpg'),
+        item('Export SVG...', 'exportSvg'),
+        { type: 'separator' },
+        item('Make a Font with MixFont...', 'mixfont'),
+        item('Settings...', 'settings', 'CmdOrCtrl+,'),
+        ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
+      ],
+    },
+    {
+      label: 'Edit',
+      // Undo/Redo/Delete/Duplicate are handled by the window's own keys (so typing in a field still works);
+      // the menu items here are for mouse users.
+      submenu: [
+        item('Undo', 'undo'),
+        item('Redo', 'redo'),
+        { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+        { type: 'separator' },
+        item('Delete', 'delete'),
+        item('Duplicate', 'duplicate'),
+        item('Group', 'group', 'CmdOrCtrl+G'),
+        item('Ungroup', 'ungroup', 'CmdOrCtrl+U'),
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        item('Zoom In', 'zoomIn', 'CmdOrCtrl+='),
+        item('Zoom Out', 'zoomOut', 'CmdOrCtrl+-'),
+        item('Zoom to Fit', 'zoomFit', 'CmdOrCtrl+0'),
+        { type: 'separator' },
+        item('Finish map', 'viewFinish'),
+        item('Granite view', 'viewGranite'),
+        item('Show / hide piece edges', 'toggleEdges', 'CmdOrCtrl+E'),
+        { type: 'separator' },
+        { role: 'toggleDevTools' },
+      ],
+    },
+    { label: 'Help', submenu: [item('About MonuShop', 'about')] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400, height: 900, title: 'MonuShop', show: !SMOKE,
+    backgroundColor: '#f2f2f2',
+    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
+  });
+  // local files only: no remote pages, no pop-ups
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) e.preventDefault(); });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: SMOKE ? { smoke: '1' } : {} });
+  // ask the window about unsaved work before closing (it answers with app:close)
+  win.on('close', (e) => { if (!allowClose && !SMOKE) { e.preventDefault(); send('closeRequest'); } });
+  win.on('closed', () => { win = null; });
+}
+
+// ---------- IPC ----------
+ipcMain.handle('dialog:open', async (e, opts = {}) => {
+  const r = await dialog.showOpenDialog(win, opts);
+  return r.canceled ? [] : r.filePaths;
+});
+ipcMain.handle('dialog:save', async (e, opts = {}) => {
+  const r = await dialog.showSaveDialog(win, opts);
+  return r.canceled ? null : r.filePath;
+});
+ipcMain.handle('settings:path', () => settingsFile());
+ipcMain.handle('settings:load', () => core.settings.load(settingsFile()));
+ipcMain.handle('settings:save', (e, s) => { core.settings.save(settingsFile(), s); return true; });
+ipcMain.handle('app:info', () => ({ smoke: SMOKE, version: app.getVersion(), appRoot, pid: process.pid, userData: app.getPath('userData') }));
+ipcMain.handle('shell:showItem', (e, p) => { shell.showItemInFolder(p); return true; });
+ipcMain.on('title', (e, t) => { if (win) win.setTitle(t); });
+// MixFont: the key stays in the main process, encrypted on this computer; the window only learns yes/no
+ipcMain.handle('mixfont:hasKey', () => (SMOKE ? false : mixfont.hasKey(app, safeStorage)));
+ipcMain.handle('mixfont:setKey', (e, key) => mixfont.setKey(app, safeStorage, key));
+ipcMain.handle('mixfont:generate', async (e, o) => {
+  const r = await mixfont.generate(app, safeStorage, o, (status, pct) => { if (win && !win.isDestroyed()) win.webContents.send('mixfont:progress', status, pct); });
+  return r;
+});
+ipcMain.on('app:close', () => { allowClose = true; if (win) win.close(); });
+ipcMain.on('recent', (e, list) => { recent = Array.isArray(list) ? list.slice(0, 8) : []; buildMenu(); });
+ipcMain.handle('dialog:unsaved', async (e, { name, what } = {}) => {
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Save', "Don't Save", 'Cancel'], defaultId: 0, cancelId: 2, noLink: true,
+    title: 'Unsaved changes', message: `Save the changes to ${name || 'this job'}?`,
+    detail: `You have changes that aren't saved${what ? ` - ${what} would lose them` : ''}.`,
+  });
+  return r.response;
+});
+
+ipcMain.on('smoke:result', async (e, result) => {
+  // optional picture of the window (MONUSHOP_SMOKE_SHOT=/path/to.png) for a quick look at the layout
+  if (process.env.MONUSHOP_SMOKE_SHOT && win) {
+    try { const img = await win.webContents.capturePage(); fs.writeFileSync(process.env.MONUSHOP_SMOKE_SHOT, img.toPNG()); } catch (err) { console.error('screenshot failed:', err.message); }
+  }
+  const out = process.env.MONUSHOP_SMOKE_OUT;
+  if (out) { try { fs.writeFileSync(out, JSON.stringify(result, null, 2)); } catch (err) { console.error('Could not write smoke result:', err.message); } }
+  console.log(`MonuShop smoke: ${result && result.ok ? 'OK' : 'FAILED'}`);
+  if (result && !result.ok) console.log(JSON.stringify({ errors: result.errors }, null, 2));
+  app.exit(result && result.ok ? 0 : 1);
+});
+
+app.whenReady().then(() => {
+  buildMenu();
+  createWindow();
+  if (SMOKE) {
+    setTimeout(() => {
+      const out = process.env.MONUSHOP_SMOKE_OUT;
+      if (out) { try { fs.writeFileSync(out, JSON.stringify({ ok: false, errors: ['timed out after 120 s'] })); } catch (e) { /* ignore */ } }
+      console.log('MonuShop smoke: timed out');
+      app.exit(2);
+    }, 120000).unref();
+    win.webContents.on('render-process-gone', (e, d) => {
+      const out = process.env.MONUSHOP_SMOKE_OUT;
+      if (out) { try { fs.writeFileSync(out, JSON.stringify({ ok: false, errors: ['renderer crashed: ' + d.reason] })); } catch (err) { /* ignore */ } }
+      app.exit(1);
+    });
+  }
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' || SMOKE) app.quit(); });
