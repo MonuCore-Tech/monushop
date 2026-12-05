@@ -24,10 +24,14 @@ function loadArt(file, text) {
 // Stroke-only line work becomes a cuttable band (Black) so nothing reaches the stencil as an outline.
 // opts.scale: inches per art unit at the size it will be cut; pieces under 0.09 in both ways at that size
 // are dropped (they blow out in the blast) and counted in out.removed.
+// opts.matrix: place the art first (fill outlines and line centrelines), then build the bands, so a line keeps
+// its true width at any size: the line's own width (in the file's inches), never under opts.lineWidth (0.09).
 function finishReady(shapes, opts = {}) {
   const out = [];
   out.removed = 0;
-  const scale = opts.scale || 0;
+  const m = opts.matrix || null;
+  const scale = m ? 1 : opts.scale || 0;
+  const minLine = opts.lineWidth > 0 ? opts.lineWidth : MIN_FEATURE;
   const despeckle = (path) => {
     if (!scale) return path;
     const keep = path.filter((sp) => { const b = G.bbox([sp]); return !(b && b.w * scale < MIN_FEATURE && b.h * scale < MIN_FEATURE); });
@@ -38,12 +42,16 @@ function finishReady(shapes, opts = {}) {
     const hasFill = !!s.fill;
     if (hasFill) {
       // a filled path is closed by the fill (SVG rule), so close it for cutting
-      const path = despeckle(s.path.map((sp) => ({ ...sp, closed: true })));
+      let path = s.path.map((sp) => ({ ...sp, closed: true }));
+      if (m) path = G.transform(path, m);
+      path = despeckle(path);
       const fin = F.isDarkColor(F.parseColor(s.fill)) ? 'Black' : 'Frost';
       if (path.length) out.push({ path, finish: fin });
     } else if (s.stroke && s.stroke.width > 0) {
-      const path = despeckle(G.strokeToShape(s.path, Math.max(s.stroke.width, 0), 'round', 'round'));
-      if (path.length) out.push({ path, finish: 'Black', fromStroke: true });
+      const centerline = m ? G.transform(s.path, m) : s.path;
+      const width = m ? Math.max(s.stroke.width, minLine) : s.stroke.width;
+      const path = despeckle(G.strokeToShape(centerline, width, 'round', 'round'));
+      if (path.length) out.push({ path, finish: 'Black', fromStroke: true, centerline, lineWidth: width });
     }
   }
   return out;
@@ -86,30 +94,37 @@ function prepareLibraryItem(item, text) {
 function insertDesign(doc, shapes, opts = {}) {
   const setF = opts.setFinishes !== false;
   return doc.transaction('Art Library', () => {
-    let bb = G.unionBox(shapes.map((s) => G.bbox(s.path)));
+    const bb = G.unionBox(shapes.map((s) => G.bbox(s.path)));
     if (!bb) throw new Error('Nothing came in from that design.');
     let k = 1, cx = opts.center ? opts.center[0] : 0, cy = opts.center ? opts.center[1] : 0;
     const target = opts.targetId != null ? doc.get(opts.targetId) : null;
-    if (target) {
-      const tb = doc.bbox(target);
-      k = Math.min((FIT * tb.w) / bb.w, (FIT * tb.h) / bb.h);
-      cx = tb.cx; cy = tb.cy;
-    } else if (opts.height > 0) k = opts.height / bb.h;
-    // finish-ready at the size it lands: nothing under 0.09 in (counted, like Specks)
-    const items = setF ? finishReady(shapes, { scale: opts.despeckle === false ? 0 : k }) : shapes.map((s) => ({ path: s.path, fill: s.fill, stroke: s.stroke }));
-    const removed = items.removed || 0;
-    if (setF && items.length) {
-      // keep the fit exact after dropping specks: re-measure what's left
+    const tb = target ? doc.bbox(target) : null;
+    if (tb) { k = Math.min((FIT * tb.w) / bb.w, (FIT * tb.h) / bb.h); cx = tb.cx; cy = tb.cy; }
+    else if (opts.height > 0) k = opts.height / bb.h;
+    // place first, then finish-ready at the size it lands (bands at true width, nothing under 0.09 in);
+    // line bands don't shrink with the art, so the fit is settled in a few rounds
+    let items = [], m = null;
+    for (let round = 0; round < 8; round++) {
+      m = [k, 0, 0, k, cx - k * bb.cx, cy - k * bb.cy];
+      items = setF ? finishReady(shapes, { matrix: m, scale: opts.despeckle === false ? 0 : 1, lineWidth: opts.lineWidth })
+        : shapes.map((s) => ({ path: G.transform(s.path, m), fill: s.fill, stroke: s.stroke ? { ...s.stroke, width: s.stroke.width * k } : null }));
+      if (!items.length) break;
       const nb = G.unionBox(items.map((p) => G.bbox(p.path)));
-      if (target) { const tb = doc.bbox(target); k = Math.min((FIT * tb.w) / nb.w, (FIT * tb.h) / nb.h); }
-      bb = nb;
+      const dx = cx - nb.cx, dy = cy - nb.cy;
+      const c = tb ? Math.min((FIT * tb.w) / nb.w, (FIT * tb.h) / nb.h) : (opts.height > 0 && !items.some((p) => p.fromStroke) ? opts.height / nb.h : 1);
+      if (Math.abs(c - 1) < 1e-10) {
+        if (Math.abs(dx) + Math.abs(dy) > 1e-12) for (const p of items) { p.path = G.translate(p.path, dx, dy); if (p.centerline) p.centerline = G.translate(p.centerline, dx, dy); }
+        break;
+      }
+      k *= c;
     }
-    const m = [k, 0, 0, k, cx - k * bb.cx, cy - k * bb.cy];
+    const removed = items.removed || 0;
     const made = items.map((p, i) => doc.add({
-      type: 'shape', path: G.transform(p.path, m), part: opts.part || 'art-design', stoneId: opts.stoneId != null ? opts.stoneId : (target ? target.stoneId : undefined),
+      type: 'shape', path: p.path, part: opts.part || 'art-design', stoneId: opts.stoneId != null ? opts.stoneId : (target ? target.stoneId : undefined),
       finish: setF ? p.finish : null, finishId: setF ? F.finishId(p.finish) : null,
-      fill: setF ? null : p.fill || null, stroke: setF ? null : (p.stroke ? { ...p.stroke, width: p.stroke.width * k } : null),
-      name: `${opts.name || 'Design'} ${i + 1}`, recipe: opts.file ? { file: opts.file } : undefined,
+      fill: setF ? null : p.fill || null, stroke: setF ? null : p.stroke || null,
+      name: `${opts.name || 'Design'} ${i + 1}`,
+      recipe: opts.file || p.centerline ? { ...(opts.file ? { file: opts.file } : {}), ...(p.centerline ? { centerline: p.centerline, lineWidth: p.lineWidth } : {}) } : undefined,
     }));
     const gid = doc.group(made.map((o) => o.id), opts.name || 'Design');
     return { groupId: gid, ids: made.map((o) => o.id), scale: k, removedSpecks: removed };

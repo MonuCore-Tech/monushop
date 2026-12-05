@@ -27,15 +27,16 @@
     },
     engaged() { MS.run('Raised Letters', () => { need(1, 'the lettering'); const bg = T.lettering.buildEngaged(MS.doc, MS.sel, { margin: pr().engagedMargin }); MS.status(`Engaged background built (Frost) with letter-shaped holes; letters set to Polish.`); void bg; }); },
     mirror() { MS.run('Mirror', () => { need(1, 'what to mirror'); const ids = T.layout.mirror(MS.doc, MS.sel); MS.select(ids); MS.status(`Mirrored copy made across the stone it sits on (${ids.length} piece(s)).`); }); },
-    reverse() { MS.run('Flip Sides', () => { need(1, 'what to move'); T.layout.reverseFacings(MS.doc, MS.sel); MS.status('Moved to the other side of the stone.'); }); },
+    reverse() { MS.run('Flip Sides', () => { need(1, 'what to move'); T.layout.reverseFacings(MS.doc, MS.sel); MS.status('Mirrored to the other side of the stone (stones, bevels and connectors stay put).'); }); },
     distribute() { if (!MS.sel.length) { MS.status('Space Evenly: select what to distribute first.', true); return; } MS.canvas.setTool('distribute'); MS.status('Space Evenly: click the first point.'); },
     fillGreyscale(e) {
       MS.run('Auto Finish', () => {
         need(1, 'the art');
         if (e && e.shiftKey) { FT.removeFills(MS.doc, MS.sel); MS.status('Fills removed (hairline outlines).'); return; }
         const r = FT.fillGreyscale(MS.doc, MS.sel);
-        if (r) MS.select([r.black, r.frost].filter((x) => x != null));
-        MS.status('Auto Finish: largest shape Black, the rest combined as Frost.');
+        if (!r) { MS.status('Auto Finish: no art in the selection (stone and panel pieces are left alone).', true); return; }
+        MS.select([...r.blacks, ...r.frosts]);
+        MS.status(`Auto Finish: ${r.blacks.length} outline(s) Black, what lies inside each one Frost${r.skipped ? `; ${r.skipped} stone/panel piece(s) left alone` : ''}.`);
       });
     },
     knockOut() { MS.canvas.setTool('knockout'); MS.status('Show Polish: click a frost piece to knock it out (polish shows). Esc to stop.'); },
@@ -54,7 +55,17 @@
         MS.status(`Size by Line: scaled x${MS.fmt(k, 4)}${b ? `, now ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in` : ''}; reference line removed.`);
       });
     },
-    blastable() { MS.run('Min Line', () => { need(1, 'the lines'); const n = FT.blastable(MS.doc, MS.sel, pr().hardLine || FT.BLAST_LINE); MS.status(`Min Line: ${n} line(s) set to ${MS.fmt(pr().hardLine || FT.BLAST_LINE)} in.`); }); },
+    blastable() {
+      MS.run('Min Line', () => {
+        need(1, 'the reference line and the art');
+        const w = pr().blastLine || pr().hardLine || FT.BLAST_LINE;
+        const r = FT.blastable(MS.doc, MS.sel, w);
+        MS.select(MS.sel.filter((id) => MS.doc.get(id)));
+        if (r.mode === 'line') MS.status(`Line Width: ${r.count} outline(s) set to ${MS.fmt(w)} in.`);
+        else MS.status(`Min Line: v-lines measured ${MS.fmt(r.measured, 4)} in, now ${MS.fmt(w)} in; reference line removed.${r.lost ? ` ${r.lost} piece(s) vanished - check the art.` : ''}`, r.lost > 0);
+      });
+    },
+    lineWidthBlast() { MS.run('Line Width', () => { need(1, 'the outlines'); const w = pr().blastLine || pr().hardLine || FT.BLAST_LINE; FT.lineWidth(MS.doc, MS.sel, w); MS.status(`Line width set to ${MS.fmt(w)} in (an outline; Outline to Shape makes it cuttable).`); }); },
     cuttable() { MS.run('Outline to Shape', () => { need(1, 'the outlines'); const m = FT.cuttable(MS.doc, MS.sel); MS.select(m.map((o) => o.id)); MS.status(`Outline to Shape: ${m.length} filled shape(s) made from outlines.`); }); },
     lineWidth() { MS.run('Hairline', () => { need(1, 'the outlines'); const w = pr().lineWidth || FT.HAIRLINE; FT.lineWidth(MS.doc, MS.sel, w); MS.status(`Line width set to ${MS.fmt(w, 4)} in${w <= 0.003 ? ' (hairline)' : ''}.`); }); },
     boolean(op) { MS.run(op, () => { need(2, 'two or more shapes'); const id = core.commands.boolean(MS.doc, MS.sel, op); MS.select([id]); MS.status(`${op[0].toUpperCase() + op.slice(1)} done.`); }); },
@@ -71,8 +82,25 @@
       });
     },
     toCurves() { MS.run('Convert to Curves', () => { need(1, 'the lettering'); const ids = core.commands.textToCurves(MS.doc, MS.sel); MS.select(ids); MS.status(`Converted to curves: ${ids.length} shape(s).`); }); },
-    plotPage() { MS.run('Cut Page', () => { const r = prep.plotPage(MS.doc, MS.sel.length ? MS.sel : undefined); MS.sel = []; MS.changed(); MS.status(`Plot page "${r.name}" made with ${r.count} outline(s). Shading left off; lettering converted.`); }); },
-    cutCheck() { MS.run('Cut Check', () => { const r = prep.cutCheck(MS.doc); MS.ui.message('Cut Check', r.report, true); MS.status(r.pass ? 'Cut Check: PASS - ready to cut.' : 'Cut Check: fix before cutting (see the report).', !r.pass); }); },
+    plotPage() {
+      MS.run('Cut Page', () => {
+        const r = prep.plotPage(MS.doc, MS.sel.length ? MS.sel : undefined, { speck: pr().speck });
+        MS.sel = []; MS.changed();
+        const size = r.size ? `, ${MS.fmt(r.size.w)} x ${MS.fmt(r.size.h)} in` : '';
+        MS.status(`Plot page "${r.name}"${size}: ${r.count} piece(s), shared lines cut once.${r.leftOff.length ? ` Left off: ${r.leftOff.join(', ')} (select them to cut them).` : ''}${r.crumbsMerged ? ` ${r.crumbsMerged} crumb(s) under ${MS.fmt(pr().speck || prep.SPECK)} in merged into the piece around them.` : ''}`);
+      });
+    },
+    cutCheck() {
+      MS.run('Cut Check', () => {
+        // checks the newest plot page when there is one (that is what gets cut)
+        const cur = MS.doc.pageIndex, ci = MS.cutPageIndex(MS.doc);
+        if (ci !== cur) MS.doc.setPage(ci);
+        let r;
+        try { r = prep.cutCheck(MS.doc, undefined, { speck: pr().speck }); } finally { if (ci !== cur) MS.doc.setPage(cur); }
+        MS.ui.message('Cut Check', `Page "${MS.doc.pages[ci].name}"\n\n${r.report}`, true);
+        MS.status(r.pass ? `Cut Check (${MS.doc.pages[ci].name}): PASS - ready to cut.` : `Cut Check (${MS.doc.pages[ci].name}): fix before cutting (see the report).`, !r.pass);
+      });
+    },
     findOpen() {
       MS.run('Open Ends', () => {
         const r = prep.openShapes(MS.doc, MS.sel.length ? MS.sel : undefined);
@@ -83,19 +111,23 @@
       });
     },
     removeDuplicates() { MS.run('Remove Doubles', () => { const n = prep.removeDuplicates(MS.doc, MS.sel.length ? MS.sel : undefined); MS.status(`${n} stacked duplicate(s) removed.`); }); },
-    async selectSmall() {
+    async selectSmall(e) {
       await MS.run('Specks', async () => {
         const size = pr().speck || prep.SPECK;
-        const sp = prep.specks(MS.doc, MS.sel.length ? MS.sel : undefined, size);
+        const ids = MS.sel.length ? MS.sel.slice() : undefined;
+        // whole objects first; if none, the separate pieces inside objects (never a letter's hole)
+        let opts = { pieces: !!(e && e.shiftKey) };
+        let sp = prep.specks(MS.doc, ids, size, opts);
+        if (!sp.length && !opts.pieces) { opts = { pieces: true }; sp = prep.specks(MS.doc, ids, size, opts); }
         if (!sp.length) { MS.status(`No pieces under ${MS.fmt(size)} in.`); return; }
         MS.select([...new Set(sp.map((s) => s.id))]);
-        if (await MS.ui.confirm('Specks', `${sp.length} piece(s) are smaller than ${MS.fmt(size)} in both ways (selected now). Delete them?`, 'Delete them', 'Keep them')) {
-          const n = prep.deleteSmall(MS.doc, undefined, size);
+        if (await MS.ui.confirm('Specks', `${sp.length} ${opts.pieces ? 'piece(s) inside objects' : 'object(s)'} smaller than ${MS.fmt(size)} in both ways (selected now; letter holes are never counted). Delete them?`, 'Delete them', 'Keep them')) {
+          const n = prep.selectSmall(MS.doc, ids, size, opts);
           MS.status(`${n} small piece(s) deleted.`);
         } else MS.status(`${sp.length} small piece(s) selected, not deleted.`);
       });
     },
-    dxfFix() { MS.run('Join Lines', () => { const r = prep.dxfFix(MS.doc, MS.sel.length ? MS.sel : undefined, pr().dxfFixPasses); if (r && r.ids) MS.select(r.ids); MS.status(r.message || 'Join Lines done.'); MS.ui.message('Join Lines', r.message || 'Done.'); }); },
+    dxfFix() { MS.run('Join Lines', () => { need(1, 'the imported art (Join Lines works on the line work you pick)'); const r = prep.dxfFix(MS.doc, MS.sel, pr().dxfFixPasses || prep.DXF_PASSES); if (r && r.ids) MS.select(r.ids); MS.status(r.message || 'Join Lines done.'); MS.ui.message('Join Lines', r.message || 'Done.'); }); },
     dialog(name) { MS.run(name, () => MS.dialogs.open(name)); },
   };
   MS.tools = tools;
@@ -121,7 +153,7 @@
     B('AddVase', 'VS', 'Vases: put vase art on the base beside the die, both sides', () => tools.dialog('addVase')),
     B('CeramicPhoto', 'PH', 'Photo Seat: white face with a 0.09 in black seat ring, optional photo', () => tools.dialog('ceramicPhoto')),
     B('MirrorObjects', 'MC', 'Mirror Copy: copy to the other side of the stone', () => tools.mirror()),
-    B('ReverseFacings', 'FL', 'Flip Sides: move to the opposite side of the stone', () => tools.reverse()),
+    B('ReverseFacings', 'FL', 'Flip Sides: mirror to the opposite side of the stone each piece sits on (lettering stays readable)', () => tools.reverse()),
     B('QuickDistribute', 'SE', 'Space Evenly: then click two points; one object is centred, several get equal gaps', () => tools.distribute(), 'distribute'),
     ['Finishes'],
     B('FinishBlack', 'Blk', 'Black (key 0): blast / hard line', () => tools.applyFinish('Black')),
@@ -131,12 +163,13 @@
     B('FinishPolish', 'Pol', 'Polish (key 6)', () => tools.applyFinish('Polish')),
     B('FinishRoughRock', 'RR', 'Rough Rock (key 7)', () => tools.applyFinish('Rough Rock')),
     B('FinishStarburst', 'SBu', 'Starburst (key 8)', () => tools.applyFinish('Starburst')),
-    B('FillGreyscale', 'AF', 'Auto Finish: largest shape Black, rest Frost (Shift = remove fills)', (e) => tools.fillGreyscale(e)),
+    B('FillGreyscale', 'AF', 'Auto Finish: each outline Black, what lies inside it Frost; stone and panel left alone (Shift = remove fills)', (e) => tools.fillGreyscale(e)),
     B('KnockOut', 'SP', 'Show Polish: click frost pieces to knock them out, until Esc', () => tools.knockOut(), 'knockout'),
     B('BoldObject', 'TK', 'Thicken: 0.015 in per side per click (Shift = thinner)', (e) => tools.bold(e)),
     B('FrostedOutline', 'HB', 'Hard-Line Border: black 0.09 in band around the shape, face Frost', () => tools.frostedOutline()),
     B('AutoSize', 'SL', 'Size by Line: pick the reference line, Shift-pick the object, type what the line should measure', () => tools.autoSize()),
-    B('Min Line', 'ML', 'Min Line: every selected line to the hard-line width (0.09 in)', () => tools.blastable()),
+    B('Min Line', 'ML', 'Min Line: draw a reference line across a typical v-line, select it, Shift-select the art: every v-line to 0.09 in', () => tools.blastable()),
+    B(null, 'LW', 'Line Width: selected outlines to the hard-line width (0.09 in)', () => tools.lineWidthBlast()),
     B('Outline to Shape', 'OS', 'Outline to Shape: outlines become filled cuttable shapes', () => tools.cuttable()),
     B('LineWidth', 'HL', 'Hairline: selected outlines to the preset (hairline)', () => tools.lineWidth()),
     ['Shapes'],
@@ -147,12 +180,12 @@
     B(null, 'Offs', 'Offset: a new shape a set distance outside (or inside) the selected one', () => tools.offset()),
     B(null, 'Curv', 'Convert to Curves: live lettering becomes shapes', () => tools.toCurves()),
     ['Cut prep'],
-    B('PlotPage', 'CT', 'Cut Page: copy everything to a new PLOT page as plain outlines (shading left off)', () => tools.plotPage()),
-    B('CutCheck', 'CC', 'Cut Check: open shapes, duplicates, specks, live text, photos - pass or fail', () => tools.cutCheck()),
+    B('PlotPage', 'CT', 'Cut Page: copy the selection (or the die and what is on it) to a new "Plot" page as plain outlines, each line cut once', () => tools.plotPage()),
+    B('CutCheck', 'CC', 'Cut Check (newest plot page): open shapes, duplicates, lines cut twice, crossings, specks, live text, photos', () => tools.cutCheck()),
     B('FindOpenShapes', 'OE', 'Open Ends: red dots on loose ends', () => tools.findOpen()),
     B('RemoveDuplicates', 'DB', 'Remove Doubles: removes stacked copies', () => tools.removeDuplicates()),
-    B('SelectSmall', 'SK', 'Specks: pieces under 0.09 in; asks before deleting', () => tools.selectSmall()),
-    B('DxfFix', 'JL', 'Join Lines: join and close imported line work, then Auto Finish', () => tools.dxfFix()),
+    B('SelectSmall', 'SK', 'Specks: objects under 0.09 in, in the selection only; asks before deleting (Shift = pieces inside objects, never letter holes)', (e) => tools.selectSmall(e)),
+    B('DxfFix', 'JL', 'Join Lines: on the selected imported line work, join and close it (ends run on to meet), then colour outlines Black and pockets Frost', () => tools.dxfFix()),
     B('CutFile', 'CF', 'Cut File: write the HPGL .plt for the stencil cutter', () => tools.dialog('cutFile')),
     B(null, 'Send', 'Send to Cutter: cutter profile, port, send the job', () => tools.dialog('cutFile')),
   ];

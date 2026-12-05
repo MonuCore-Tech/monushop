@@ -4,6 +4,8 @@
 // background follows.
 const G = require('./geom');
 const L = require('./tools/lettering');
+const P = require('./tools/panels');
+const FT = require('./tools/finish-tools');
 
 function move(doc, ids, dx, dy) {
   return doc.transaction('Move', () => {
@@ -12,11 +14,26 @@ function move(doc, ids, dx, dy) {
     L.refreshEngaged(doc, all);
   });
 }
-function scale(doc, ids, sx, sy, cx, cy) {
+// Scale keeps the shop's numbers: panels are rebuilt at the new size (lines stay at their width, lettering keeps
+// its height), hard-line bands and art line work are rebuilt at 0.09, and live text condenses without shrinking.
+// opts.keepLines = false scales everything plainly.
+function scale(doc, ids, sx, sy, cx, cy, opts = {}) {
   return doc.transaction('Scale', () => {
     const all = doc.expand(ids);
-    doc.scale(all, sx, sy, cx, cy);
-    L.refreshEngaged(doc, all);
+    const handled = new Set(), bgs = new Set();
+    if (opts.keepLines !== false) {
+      const gids = [...new Set(all.map((id) => doc.get(id).group).filter((g) => g && doc.groups[g] && doc.groups[g].name === 'MonuShop Panel'))];
+      for (const gid of gids) {
+        const done = P.rescalePanel(doc, gid, sx, sy, cx, cy);
+        if (!done) continue;
+        done.forEach((id) => handled.add(id));
+        doc.members(gid).filter((m) => m.part === 'engaged-background').forEach((m) => bgs.add(m.id));
+      }
+    }
+    const rest = all.filter((id) => !handled.has(id) && doc.get(id));
+    doc.scale(rest, sx, sy, cx, cy, opts);
+    if (opts.keepLines !== false) FT.rebuildBands(doc, rest);
+    L.refreshEngaged(doc, all.filter((id) => doc.get(id) && !bgs.has(id)));
   });
 }
 function moveNode(doc, id, sub, seg, dx, dy) {

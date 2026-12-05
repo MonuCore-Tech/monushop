@@ -110,7 +110,7 @@ function runFullJob(opts = {}) {
     return 'PASS';
   });
   step('Cut File (HPGL)', () => {
-    const plotIdx = doc.pages.findIndex((p) => p.name.startsWith('PLOT'));
+    const plotIdx = doc.pages.findIndex((p) => prep.isPlotPage(p));
     const cur = doc.pageIndex;
     doc.setPage(plotIdx);
     const paths = hpgl.collectCutPaths(doc);

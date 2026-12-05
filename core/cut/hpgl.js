@@ -4,17 +4,24 @@
 // closed paths, 1016 steps per inch by default, origin at the job's lower-left corner.
 const G = require('../geom');
 const L = require('../tools/lettering');
+const OV = require('./overlap');
 
 const CUT_TOL = 0.001; // curves broken into straight moves within 0.001 in of the true curve
 
-// Every cut path on the page (or the given ids). Proof shading, photos and hidden layers are skipped.
-function collectCutPaths(doc, ids) {
-  const objs = (ids && ids.length ? doc.expand(ids).map((id) => doc.get(id)) : doc.objects).filter(Boolean);
+// Every cut path on the page (or the given ids). Proof shading, photos, panel guides, vase placeholders and hidden
+// layers are skipped; with no ids the base and vase art are skipped too (unless they are on a plot page, where the
+// shop picked them on purpose). Each line is cut once: a stretch shared by two pieces is only cut by one of them.
+// opts.cutOnce = false keeps every piece's whole outline.
+function collectCutPaths(doc, ids, opts = {}) {
+  const prep = require('./prep');
+  const picked = !!(ids && ids.length);
+  const objs = (picked ? doc.expand(ids).map((id) => doc.get(id)) : doc.objects).filter(Boolean);
   const out = [];
   for (const o of objs) {
     const lay = doc.layer(o.layer);
     if (lay && (lay.visible === false || lay.printable === false)) continue;
-    if (o.type === 'image' || (o.part || '').startsWith('shade-') || o.part === 'panel-guide') continue;
+    if (o.type === 'image' || prep.NEVER_CUT(o)) continue;
+    if (!picked && !o.plot && prep.ONLY_IF_PICKED.includes(o.part)) continue;
     const paths = o.type === 'text' ? L.textToShapes(doc, o).map((s) => s.path) : [o.path];
     for (const p of paths) {
       for (const poly of G.flatten(p, CUT_TOL)) {
@@ -23,7 +30,7 @@ function collectCutPaths(doc, ids) {
       }
     }
   }
-  return out;
+  return opts.cutOnce === false ? out : OV.cutOnce(out);
 }
 
 function polyBox(pts) {

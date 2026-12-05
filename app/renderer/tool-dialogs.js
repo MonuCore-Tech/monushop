@@ -509,7 +509,7 @@
 
   // ===================== Cut File / Send to Cutter =====================
   function cutPageIndex(doc) {
-    for (let i = doc.pages.length - 1; i >= 0; i--) if (/^PLOT/.test(doc.pages[i].name)) return i;
+    for (let i = doc.pages.length - 1; i >= 0; i--) if (core.cut.prep.isPlotPage(doc.pages[i])) return i;
     return doc.pageIndex;
   }
   function onPage(doc, i, fn) { const cur = doc.pageIndex; doc.pageIndex = i; try { return fn(); } finally { doc.pageIndex = cur; } }
@@ -547,7 +547,7 @@
     load();
     const doc = MS.doc;
     const ci = cutPageIndex(doc);
-    const pageNote = el('div', { class: 'note' }, /^PLOT/.test(doc.pages[ci].name) ? `Cuts the plot page "${doc.pages[ci].name}".` : `No plot page yet - cuts the page "${doc.pages[ci].name}" as it is. Run Cut Page first for a clean stencil.`);
+    const pageNote = el('div', { class: 'note' }, core.cut.prep.isPlotPage(doc.pages[ci]) ? `Cuts the plot page "${doc.pages[ci].name}".` : `No plot page yet - cuts the page "${doc.pages[ci].name}" as it is. Run Cut Page first for a clean stencil.`);
     function makeCut(d) {
       const prof = read();
       const check = onPage(doc, ci, () => core.cut.prep.cutCheck(doc));

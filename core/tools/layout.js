@@ -1,6 +1,7 @@
 'use strict';
 // Mirror Copy, Flip Sides, Space Evenly — each works per stone (a drawing can hold several).
 const G = require('../geom');
+const { transformRecipe } = require('../doc');
 
 // The stone a selection sits on: its Stone Builder die, else the smallest closed shape around it, else the biggest on the page
 function stoneAxis(doc, ids) {
@@ -24,7 +25,10 @@ function stoneAxis(doc, ids) {
 }
 
 function mirrorObj(o, axis) {
-  if (o.type === 'shape') o.path = G.mirrorX(o.path, axis).map(G.reverseSub);
+  if (o.type === 'shape') {
+    o.path = G.mirrorX(o.path, axis).map(G.reverseSub);
+    transformRecipe(o, [-1, 0, 0, 1, 2 * axis, 0]);
+  }
   else if (o.type === 'text') {
     // live text stays readable: it moves to the mirrored spot, the letters aren't flipped
     if (o.align === 'left') o.align = 'right'; else if (o.align === 'right') o.align = 'left';
@@ -46,25 +50,35 @@ function mirror(doc, ids, axisX) {
       if (o.group) { groupMap[o.group] = groupMap[o.group] || doc.group([], doc.groups[o.group] ? doc.groups[o.group].name : 'Group'); c.group = groupMap[o.group]; }
       // flip around the selection's centre, then put it on the far side of the axis
       mirrorObj(c, sb.cx);
-      if (c.type === 'shape') c.path = G.translate(c.path, 2 * axis - 2 * sb.cx, 0); else c.x += 2 * axis - 2 * sb.cx;
+      if (c.type === 'shape') { c.path = G.translate(c.path, 2 * axis - 2 * sb.cx, 0); transformRecipe(c, [1, 0, 0, 1, 2 * axis - 2 * sb.cx, 0]); } else c.x += 2 * axis - 2 * sb.cx;
       made.push(doc.add(c));
     }
     return made.map((m) => m.id);
   });
 }
 
-// Moves each selected object to the opposite side of its stone, without flipping it
+// Flip Sides: each selected piece (a group counts as one) is mirrored to the other side of the stone it sits on.
+// Shapes are mirrored, lettering moves but stays readable. The stones themselves, their proof shading and
+// connectors are never moved (they are drawn from the stone), so two stones never trade places.
 function reverseFacings(doc, ids) {
+  const L = require('./lettering');
+  const fixed = (o) => /^(stone-|shade-)/.test(o.part || '') || o.part === 'panel-connector';
   return doc.transaction('Flip Sides', () => {
-    const axis = stoneAxis(doc, ids);
     const seen = new Set();
+    const moved = [];
     for (const id of ids) {
       const o = doc.get(id); if (!o) continue;
-      const unit = o.group ? doc.members(o.group).map((m) => m.id) : [o.id];
       const key = o.group || o.id; if (seen.has(key)) continue; seen.add(key);
-      const b = doc.bbox(unit);
-      doc.move(unit, 2 * axis - 2 * b.cx, 0);
+      const unit = (o.group ? doc.members(o.group) : [o]).filter((x) => !fixed(x));
+      if (!unit.length) continue;
+      const axis = stoneAxis(doc, unit.map((x) => x.id));
+      for (const x of unit) { mirrorObj(x, axis); moved.push(x.id); }
     }
+    // raised-letter backgrounds are rebuilt around their (readable) lettering
+    const texts = moved.filter((i) => doc.get(i).type === 'text');
+    const bgs = doc.objects.filter((b) => b.part === 'engaged-background' && b.recipe && (b.recipe.texts || []).some((t) => texts.includes(t)));
+    if (bgs.length) L.refreshEngaged(doc, texts);
+    return moved.length;
   });
 }
 

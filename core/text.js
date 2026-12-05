@@ -2,14 +2,15 @@
 // Monument lettering. A text object stays live (retype any time) and carries its ordered letter height
 // as the true capital height in inches, its style (V-Cut / Frost / Polish / Engaged) and outline band.
 // Text fields: text (lines split on \n), font, capHeight, x (centre, left or right per align), y (first
-// baseline), align 'center'|'left'|'right', lineGap (cap top of a line to the baseline above), letterSpacing.
+// baseline), align 'center'|'left'|'right', lineGap (cap top of a line to the baseline above), letterSpacing,
+// hScale (width only: 0.5 = condensed to half width; the capital keeps the ordered height).
 const G = require('./geom');
 const fonts = require('./fonts');
 
 const LETTER_STYLES = ['vcut', 'frost', 'polish', 'frost-outline', 'polish-outline', 'engaged'];
 
 const cache = new Map();
-function key(t) { return JSON.stringify([t.text, t.font, t.capHeight, t.x, t.y, t.align, t.lineGap, t.letterSpacing]); }
+function key(t) { return JSON.stringify([t.text, t.font, t.capHeight, t.x, t.y, t.align, t.lineGap, t.letterSpacing, t.hScale]); }
 
 // Letter outlines in page inches (curves), plus metrics
 function layout(t) {
@@ -19,17 +20,18 @@ function layout(t) {
   const cap = t.capHeight || 1;
   const lines = String(t.text || '').split('\n');
   const gap = t.lineGap != null ? t.lineGap : 0.5 * cap;
+  const hs = t.hScale > 0 ? t.hScale : 1;
   let path = [];
   const lineBoxes = [];
   lines.forEach((line, i) => {
     const res = font.layoutLine(line, (t.letterSpacing || 0) / cap);
-    const width = res.advance * cap;
+    const width = res.advance * cap * hs;
     const base = t.y - i * (cap + gap);
     let left;
     if (t.align === 'left') left = t.x;
     else if (t.align === 'right') left = t.x - width;
     else left = t.x - width / 2;
-    const p = G.transform(res.path, [cap, 0, 0, cap, left, base]);
+    const p = G.transform(res.path, [cap * hs, 0, 0, cap, left, base]);
     path = path.concat(p);
     lineBoxes.push({ x0: left, x1: left + width, baseline: base, capTop: base + cap });
   });

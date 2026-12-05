@@ -202,7 +202,7 @@ test('B-7 Cut prep: Cut Page keeps connectors and panels, drops proof shading; S
   const t = core.tools.lettering.addText(d, { text: 'SMITH', capHeight: 2, x: 0, y: 10 });
   core.tools.panels.buildPanel(d, [t.id], {});
   const res = core.cut.prep.plotPage(d, null, new Date(2026, 11, 4));
-  assert.equal(res.name, 'PLOT 12-04-2026');
+  assert.equal(res.name, 'Plot', 'named "Plot", as in the shop\'s reference workflow');
   const parts = d.objects.map((o) => o.part);
   assert.ok(parts.includes('panel-connector') && parts.includes('panel-hardline'));
   assert.ok(!parts.some((p) => (p || '').startsWith('shade-')));

@@ -60,8 +60,56 @@ function ringParts(base, st, o, rectBox, r) {
   }
 }
 
+function ringWidth(o) {
+  return o.style === 'Frost Line' ? o.frostLine : o.style === 'Single Line' ? o.hardLine
+    : o.style === 'Single Line with Frost' ? o.hardLine + o.frostLine : o.hardLine + o.barLine + o.hardLine;
+}
+
+// The pieces of a panel built around an inner box [x0, y0, x1, y1] (the lettering plus its clearances).
+// rec: the panel options plus cutY (the die bottom, for Open Bottom).
+function boxPieces(rec, box) {
+  let [x0, y0, x1, y1] = box;
+  const ring = ringWidth(rec);
+  const parts = [];
+  const openB = !!rec.openBottom && PS.OPEN_BOTTOM_SHAPES.includes(rec.shape);
+  const cutY = rec.cutY != null ? rec.cutY : y0;
+  if (openB && rec.shape === 'Rectangle') y0 = cutY - (ring + (rec.scallop ? rec.radius : 0) + 1);
+  if (rec.shape === 'Rectangle') {
+    const r = rec.scallop ? rec.radius : 0;
+    parts.push(...ringParts(null, rec.style, rec, [x0, y0, x1, y1], r));
+    if (rec.filled) parts.push({ path: PS.rectCurve(x0, y0, x1, y1, r), finish: 'Frost', part: 'panel-fill' });
+  } else {
+    let base = PS.shapeAround(rec.shape, x0, y0, x1, y1);
+    if (openB) {
+      // keep the top half, carry the sides straight down past the cut line
+      const bb = G.bbox(base);
+      const legBottom = cutY - (ring + 1);
+      base = G.union(G.rect(bb.x0, legBottom, bb.x1, bb.cy), base);
+      y0 = legBottom;
+    }
+    parts.push(...ringParts(base, rec.style, rec, null, 0));
+    if (rec.filled) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+  }
+  if (openB) {
+    // cut every piece off at the die bottom: no bottom line, it runs off the stone
+    const keep = G.rect(x0 - ring - 50, cutY, x1 + ring + 50, y1 + ring + 50);
+    for (const p of parts) p.path = G.intersection(p.path, keep);
+  }
+  return parts;
+}
+// The pieces of a panel built on a chosen closed shape (ReCreate off)
+function guidePieces(rec, guidePath) {
+  const base = Math.abs(rec.offset) > 0.0001 ? G.offset(guidePath, rec.offset, 'miter', MITER_LIMIT) : guidePath;
+  const parts = [...ringParts(base, rec.style, rec, null, 0)];
+  if (rec.filled) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+  return parts;
+}
+const RECIPE_KEYS = ['style', 'shape', 'offset', 'hardLine', 'frostLine', 'barLine', 'radius', 'scallop', 'textSpacing', 'panelSpacing', 'endSpacing', 'fixedWidth', 'toInside', 'filled', 'recreate', 'openBottom'];
+function recipeFrom(o, extra) { const r = {}; for (const k of RECIPE_KEYS) r[k] = o[k]; return { ...r, ...extra }; }
+
 /**
  * Build (or rebuild) a panel around the selected lettering, or on a selected closed shape (recreate off).
+ * Every panel piece keeps the panel's recipe, so a stretched panel is rebuilt rather than stretched.
  * Returns { groupId, width, height, message }.
  */
 function buildPanel(doc, ids, options = {}) {
@@ -69,8 +117,7 @@ function buildPanel(doc, ids, options = {}) {
   if (!STYLES.includes(o.style)) throw new Error(`Unknown panel style "${o.style}"`);
   if (!PS.PANEL_SHAPES.includes(o.shape)) throw new Error(`Unknown panel shape "${o.shape}"`);
   if (o.style !== 'Frost Line' && !(o.hardLine > 0)) throw new Error('Hard line must be more than 0.');
-  const ring = o.style === 'Frost Line' ? o.frostLine : o.style === 'Single Line' ? o.hardLine
-    : o.style === 'Single Line with Frost' ? o.hardLine + o.frostLine : o.hardLine + o.barLine + o.hardLine;
+  const ring = ringWidth(o);
   const ps = o.panelSpacing === 'auto' || o.panelSpacing == null ? o.textSpacing : o.panelSpacing;
   let note = '';
   return doc.transaction('Panel', () => {
@@ -84,17 +131,16 @@ function buildPanel(doc, ids, options = {}) {
     doc.remove(oldParts.map((x) => x.id));
     if (!o.recreate && guideOld) content.push(guideOld);
     if (!content.length) throw new Error('Nothing left to put a panel around.');
-    const parts = [];
-    let guide = null;
+    let parts = [];
+    let guide = null, rec = null;
 
     if (!o.recreate) {
       if (content.length !== 1 || content[0].type !== 'shape' || !G.isClosed(content[0].path)) {
         throw new Error('With ReCreate off, select one closed shape to build the panel on.');
       }
       guide = content[0];
-      const base = Math.abs(o.offset) > 0.0001 ? G.offset(guide.path, o.offset, 'miter', MITER_LIMIT) : guide.path;
-      parts.push(...ringParts(base, o.style, o, null, 0));
-      if (o.filled) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+      rec = recipeFrom(o, { guide: true });
+      parts = guidePieces(rec, guide.path);
       guide.part = 'panel-guide'; guide.finish = null; guide.fill = null; guide.stroke = null; guide.name = 'Panel guide';
     } else {
       // several lines: centred on the first, stacked with Text Spacing; engaged backgrounds ride along
@@ -120,37 +166,11 @@ function buildPanel(doc, ids, options = {}) {
         x0 = cx - fw / 2; x1 = cx + fw / 2;
       } else { x0 -= es; x1 += es; }
       y0 -= ps; y1 += ps;
-      let openB = o.openBottom;
-      if (openB && !PS.OPEN_BOTTOM_SHAPES.includes(o.shape)) {
-        openB = false;
-        note = ' Open Bottom left off - it works on Rectangle, Oval, Circle, Hexagon and Octagon.';
-      }
+      if (o.openBottom && !PS.OPEN_BOTTOM_SHAPES.includes(o.shape)) note = ' Open Bottom left off - it works on Rectangle, Oval, Circle, Hexagon and Octagon.';
       let cutY = y0;
-      if (openB) {
-        for (const d of doc.objects.filter((x) => x.part === 'stone-die')) cutY = Math.min(cutY, G.bbox(d.path).y0);
-        if (o.shape === 'Rectangle') y0 = cutY - (ring + (o.scallop ? o.radius : 0) + 1);
-      }
-      if (o.shape === 'Rectangle') {
-        const r = o.scallop ? o.radius : 0;
-        parts.push(...ringParts(null, o.style, o, [x0, y0, x1, y1], r));
-        if (o.filled) parts.push({ path: PS.rectCurve(x0, y0, x1, y1, r), finish: 'Frost', part: 'panel-fill' });
-      } else {
-        let base = PS.shapeAround(o.shape, x0, y0, x1, y1);
-        if (openB) {
-          // keep the top half, carry the sides straight down past the cut line
-          const bb = G.bbox(base);
-          const legBottom = cutY - (ring + 1);
-          base = G.union(G.rect(bb.x0, legBottom, bb.x1, bb.cy), base);
-          y0 = legBottom;
-        }
-        parts.push(...ringParts(base, o.style, o, null, 0));
-        if (o.filled) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
-      }
-      if (openB) {
-        // cut every piece off at the die bottom: no bottom line, it runs off the stone
-        const keep = G.rect(x0 - ring - 50, cutY, x1 + ring + 50, y1 + ring + 50);
-        for (const p of parts) p.path = G.intersection(p.path, keep);
-      }
+      if (o.openBottom) for (const d of doc.objects.filter((x) => x.part === 'stone-die')) cutY = Math.min(cutY, G.bbox(d.path).y0);
+      rec = recipeFrom(o, { inner: [x0, y0, x1, y1], cutY });
+      parts = boxPieces(rec, [x0, y0, x1, y1]);
     }
 
     // panel pieces go directly behind the lettering: fill lowest, rings above it
@@ -161,9 +181,8 @@ function buildPanel(doc, ids, options = {}) {
     const fills = parts.filter((p) => p.part === 'panel-fill');
     const rings = parts.filter((p) => p.part !== 'panel-fill');
     for (const p of [...fills, ...rings]) {
-      made.push(doc.add({ type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Panel ' + p.part.replace('panel-', '') }, { behind: (guide ? back : backmost).id }));
+      made.push(doc.add({ type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Panel ' + p.part.replace('panel-', ''), recipe: { ...rec } }, { behind: (guide ? back : backmost).id }));
     }
-    void back;
     for (const g of extras) {
       const t = content.find((c) => g.owner === `text ${c.id}`);
       if (t) doc.orderBehind(g.id, t.id);
@@ -177,6 +196,43 @@ function buildPanel(doc, ids, options = {}) {
       message: `${o.style} panel built: ${(pb || bb).w.toFixed(3)} x ${(pb || bb).h.toFixed(3)} in overall.${note}`,
     };
   });
+}
+
+// Stretching a panel: the panel is rebuilt at the new inner size with its lines at their true width, and the
+// lettering inside moves with it but keeps its ordered height. Returns the ids it took care of, or null
+// (an older panel with no recipe: it scales like any shape).
+function rescalePanel(doc, gid, sx, sy, cx, cy) {
+  const members = doc.members(gid);
+  const parts = members.filter(isPanelPart);
+  const withRec = parts.find((p) => p.recipe && (p.recipe.inner || p.recipe.guide));
+  if (!withRec) return null;
+  let rec = withRec.recipe;
+  const content = members.filter((m) => !isPanelPart(m));
+  let pieces;
+  if (rec.guide) {
+    const guide = content.find((m) => m.part === 'panel-guide');
+    if (!guide) return null;
+    doc.scale([guide], sx, sy, cx, cy);
+    pieces = guidePieces(rec, guide.path);
+  } else {
+    const [x0, y0, x1, y1] = rec.inner;
+    const X = (x) => cx + (x - cx) * sx, Y = (y) => cy + (y - cy) * sy;
+    const inner = [Math.min(X(x0), X(x1)), Math.min(Y(y0), Y(y1)), Math.max(X(x0), X(x1)), Math.max(Y(y0), Y(y1))];
+    rec = { ...rec, inner };
+    pieces = boxPieces(rec, inner);
+  }
+  for (const c of content) {
+    if (c.part === 'panel-guide' || c.part === 'engaged-background') continue; // the guide is done; backgrounds follow their lettering
+    if (c.type === 'text') { const b = T.letterBox(c); doc.move([c], cx + (b.cx - cx) * sx - b.cx, cy + (b.cy - cy) * sy - b.cy); }
+    else doc.scale([c], sx, sy, cx, cy);
+  }
+  const first = parts.reduce((a, b) => (doc.indexOf(b.id) < doc.indexOf(a.id) ? b : a));
+  const fills = pieces.filter((p) => p.part === 'panel-fill'), rings = pieces.filter((p) => p.part !== 'panel-fill');
+  for (const p of [...fills, ...rings]) {
+    doc.add({ type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Panel ' + p.part.replace('panel-', ''), recipe: { ...rec }, group: gid, layer: first.layer }, { behind: first.id });
+  }
+  doc.remove(parts.map((p) => p.id));
+  return members.map((m) => m.id);
 }
 
 // Space Lines: stack the selected lines top to bottom with an exact gap (capital tops to baselines)
@@ -218,4 +274,4 @@ function unitBox(doc, u) {
   return doc.bbox(u.ids);
 }
 
-module.exports = { STYLES, PANEL_DEFAULTS, buildPanel, spaceLines, spaceAcross, isPanelPart };
+module.exports = { STYLES, PANEL_DEFAULTS, ringWidth, boxPieces, guidePieces, buildPanel, rescalePanel, spaceLines, spaceAcross, isPanelPart };
