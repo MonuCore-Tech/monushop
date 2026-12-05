@@ -64,12 +64,10 @@ function reverseFacings(doc, ids) {
   const L = require('./lettering');
   const fixed = (o) => /^(stone-|shade-)/.test(o.part || '') || o.part === 'panel-connector';
   return doc.transaction('Flip Sides', () => {
-    const seen = new Set();
     const moved = [];
-    for (const id of ids) {
-      const o = doc.get(id); if (!o) continue;
-      const key = o.group || o.id; if (seen.has(key)) continue; seen.add(key);
-      const unit = (o.group ? doc.members(o.group) : [o]).filter((x) => !fixed(x));
+    // a group, or a panel with its lettering, flips as one piece about the stone it sits on
+    for (const u of require('./panels').unitsOf(doc, ids, { allPanels: true })) {
+      const unit = u.ids.map((i) => doc.get(i)).filter((x) => x && !fixed(x) && !moved.includes(x.id));
       if (!unit.length) continue;
       const axis = stoneAxis(doc, unit.map((x) => x.id));
       for (const x of unit) { mirrorObj(x, axis); moved.push(x.id); }
@@ -89,13 +87,8 @@ function quickDistribute(doc, ids, p1, p2) {
     const horiz = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
     if (horiz && x2 < x1) [x1, x2, y1, y2] = [x2, x1, y2, y1];
     if (!horiz && y2 > y1) [x1, x2, y1, y2] = [x2, x1, y2, y1];
-    const seen = new Set();
-    const units = [];
-    for (const id of ids) {
-      const o = doc.get(id); if (!o) continue;
-      const key = o.group || o.id; if (seen.has(key)) continue; seen.add(key);
-      units.push(o.group ? doc.members(o.group).map((m) => m.id) : [o.id]);
-    }
+    // a group, or a panel with its lettering, is spaced as one piece
+    const units = require('./panels').unitsOf(doc, ids, { allPanels: true }).map((u) => u.ids);
     units.sort((a, b) => (horiz ? doc.bbox(a).cx - doc.bbox(b).cx : doc.bbox(b).cy - doc.bbox(a).cy));
     const total = units.reduce((s, u) => s + (horiz ? doc.bbox(u).w : doc.bbox(u).h), 0);
     const gap = ((horiz ? x2 - x1 : y1 - y2) - total) / (units.length + 1);

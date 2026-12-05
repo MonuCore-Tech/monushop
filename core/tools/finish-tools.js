@@ -113,13 +113,27 @@ function knockOut(doc, x, y) {
   });
 }
 
-// Bold: grow (or thin) by 0.015 in per side per click; keeps name and tags
+// Bold: grow (or thin) by 0.015 in per side per click; keeps name and tags. Live lettering is turned into
+// curves first (it can't be bolded and stay live). Returns { count, converted }.
 function bold(doc, ids, step = BOLD_STEP, thin = false) {
   return doc.transaction(thin ? 'Thin' : 'Bold', () => {
-    for (const o of shapes(doc, ids)) {
-      const p = G.offset(o.path, thin ? -step : step, 'miter', 10);
-      if (p.length) o.path = p;
+    const L = require('./lettering');
+    const objs = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && (o.type === 'shape' || o.type === 'text'));
+    let count = 0, converted = 0;
+    for (const o of objs) {
+      let targets = [o];
+      if (o.type === 'text') {
+        const made = L.textToShapes(doc, o).map((sh) => doc.add({ ...sh, part: sh.part || o.part || null, group: o.group || null }, { front: o.id }));
+        doc.remove([o.id]);
+        converted++;
+        targets = made.filter((m) => m.name.startsWith('Lettering "')); // the letters, not their outline band
+      }
+      for (const t of targets) {
+        const p = G.offset(t.path, thin ? -step : step, 'miter', 10);
+        if (p.length) { t.path = p; count++; }
+      }
     }
+    return { count, converted };
   });
 }
 
@@ -151,22 +165,28 @@ function rebuildBands(doc, scaledIds) {
   return n;
 }
 
-// Size by Line: the object is scaled so the reference line measures `length`; the line is removed.
-function autoSize(doc, lineId, objIds, length) {
-  const line = doc.get(lineId);
-  if (!line || line.type !== 'shape') throw new Error('Select the reference line first.');
-  const pts = G.flatten(line.path)[0].pts;
-  const a = pts[0], b = pts[pts.length - 1];
-  const cur = Math.hypot(b[0] - a[0], b[1] - a[1]);
+// Size by Line: the objects are scaled so the reference line measures `length` (0 = just remove the line).
+// The line is found by what it is (an open drawn line), wherever it falls in the selection; nothing else is
+// ever removed. Call as autoSize(doc, ids, length), or the older autoSize(doc, lineId, objIds, length).
+function autoSize(doc, a, b, c) {
+  const ids = c !== undefined ? [a, ...(b || [])] : a;
+  const length = c !== undefined ? c : b;
+  const objs = doc.expand(ids).map((id) => doc.get(id)).filter(Boolean);
+  const refs = objs.filter(isReferenceLine);
+  if (!refs.length) throw new Error('Size by Line needs a reference line: draw a line across the part you know the size of, then select it with the object.');
+  if (refs.length > 1 && refs.length === objs.length) throw new Error('Select one reference line and the object to size.');
+  // several open lines: the shortest two-point one is the reference (art line work is usually longer and curved)
+  const line = refs.length === 1 ? refs[0] : refs.slice().sort((p, q) => (p.path[0].segs.length - q.path[0].segs.length) || (lineLength(p) - lineLength(q)))[0];
+  const cur = lineLength(line);
   if (!(cur > 0)) throw new Error('The reference line has no length.');
   return doc.transaction('Size by Line', () => {
-    const objs = doc.expand(objIds).filter((id) => id !== lineId);
-    if (length > 0) {
+    const rest = objs.filter((o) => o !== line).map((o) => o.id);
+    if (length > 0 && rest.length) {
       const k = length / cur;
-      const bb = doc.bbox(objs);
-      doc.scale(objs, k, k, bb.cx, bb.cy);
+      const bb = doc.bbox(rest);
+      doc.scale(rest, k, k, bb.cx, bb.cy);
     }
-    doc.remove([lineId]);
+    doc.remove([line.id]);
     return length > 0 ? length / cur : 1;
   });
 }

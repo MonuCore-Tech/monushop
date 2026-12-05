@@ -31,10 +31,11 @@
   // ===================== Stone Builder =====================
   reg('shapeBuilder', () => {
     const doc = MS.doc;
-    const target = T.shapeBuilder.targetStone(doc, MS.sel);
-    const pickedStone = MS.sel.some((id) => { const o = doc.get(id); return o && o.stoneId != null && /^(stone-|shade-|panel-connector)/.test(o.part || ''); });
-    let r = (pickedStone && target && T.shapeBuilder.recipeOf(doc, target)) || { ...S.DEFAULT_RECIPE, ...(MS.settings.shapeBuilder || {}) };
-    r = { ...r };
+    // what OK does: replace the picked stone, build the first one, or (stones drawn, none picked) ask first
+    const open = T.shapeBuilder.openState(doc, MS.sel, MS.settings.shapeBuilder || {});
+    const target = open.stoneId;
+    const pickedStone = open.mode === 'replace';
+    let r = { ...open.recipe };
     const f = {};
     const styleRadios = S.STYLES.map((s) => {
       const rb = el('input', { type: 'radio', name: 'sb-style', value: s, checked: r.style === s });
@@ -114,7 +115,7 @@
         ['Vase length', f.vaseLength, 'Vase height', f.vaseHeight],
         ['Apply fills', f.applyFills, null, null],
       ])),
-      el('div', { class: 'note' }, target && pickedStone ? `Editing stone ${target}. OK replaces it; "Add as new stone" keeps it and builds another.` : target ? `OK replaces the newest stone (stone ${target}).` : 'OK builds the first stone (die bottom at 0, centred).'),
+      el('div', { class: 'note' }, target && pickedStone ? `Editing stone ${target}${r.handEdited ? ' (resized by hand: the measured die size is shown)' : ''}. OK replaces it; "Add as new stone" keeps it and builds another.` : target ? `No stone is picked: OK will ask whether to replace stone ${target} or add a new stone.` : 'OK builds the first stone (die bottom at 0, centred).'),
       summary);
     body.addEventListener('input', () => update());
     body.addEventListener('change', () => update());
@@ -133,7 +134,14 @@
         { label: 'Save Settings', title: 'Remember these numbers, style, shoulders and checkboxes for next time', close: false, onClick: (d) => { const rec = read(); MS.settings.shapeBuilder = rec; MS.saveSettings(); d.msg('Settings saved.'); } },
         { label: 'Cancel', title: 'Close without changing anything' },
         { label: 'Add as new stone', title: 'Keep the stones already drawn and build another one 6 in to the right', onClick: () => build('new') },
-        { label: 'OK', primary: true, onClick: () => build('replace') },
+        { label: 'OK', primary: true, onClick: () => {
+          if (open.mode !== 'ask') { build(open.mode === 'new' ? 'new' : 'replace'); return; }
+          // stones are drawn but none is picked: never write over one without asking
+          if (!update()) throw new Error(summary.textContent);
+          modal({ title: 'Stone Builder', name: 'sbAsk', body: el('div', { class: 'note' }, `No stone is picked. Replace stone ${target} with these settings, or add a new stone?`),
+            buttons: [{ label: 'Cancel' }, { label: 'Add new stone', onClick: () => { build('new'); dlg.close && dlg.close(); } }, { label: `Replace stone ${target}`, primary: true, onClick: () => { build('replace'); dlg.close && dlg.close(); } }] });
+          return false;
+        } },
       ],
       onClose: () => { MS.canvas.preview = null; MS.canvas.drawOverlay(); },
     });
@@ -154,6 +162,7 @@
       endSpacing: el('input', { type: 'text', class: 'num', value: D.endSpacing === 'auto' ? 'auto' : MS.fmt(D.endSpacing, 4), title: '"auto" = the letter height' }),
       fixedWidth: num(D.fixedWidth, { title: '0 = off' }), toInside: check(D.toInside),
       filled: check(D.filled), recreate: check(D.recreate !== false), openBottom: check(D.openBottom),
+      groupText: check(D.groupText, { title: 'Off: the lettering stays its own object (pick, nudge and space lines on their own). On: panel and lettering move as one group.' }),
       lineGap: num(pr.spaceVertical), sideGap: num(pr.spaceHorizontal),
     };
     const auto = (inp) => { const t = inp.value.trim().toLowerCase(); if (!t || t === 'auto') return 'auto'; const v = MS.parseIn(t); if (!Number.isFinite(v)) throw new Error('Spacing must be a number or "auto".'); return v; };
@@ -162,7 +171,7 @@
       style: f.style.value, shape: f.shape.value, offset: need(f.offset, 'Offset'), hardLine: need(f.hardLine, 'Hard line'),
       frostLine: need(f.frostLine, 'Frost line'), barLine: need(f.barLine, 'Bar line'), radius: need(f.radius, 'Scallop radius'),
       scallop: f.scallop.checked, textSpacing: need(f.textSpacing, 'Text spacing'), panelSpacing: auto(f.panelSpacing), endSpacing: auto(f.endSpacing),
-      fixedWidth: need(f.fixedWidth, 'Fixed width'), toInside: f.toInside.checked, filled: f.filled.checked, recreate: f.recreate.checked, openBottom: f.openBottom.checked,
+      fixedWidth: need(f.fixedWidth, 'Fixed width'), toInside: f.toInside.checked, filled: f.filled.checked, recreate: f.recreate.checked, openBottom: f.openBottom.checked, groupText: f.groupText.checked,
     });
     const body = el('div', {},
       grid([
@@ -171,7 +180,7 @@
         ['Scallop radius', f.radius, 'Scallop Corners', f.scallop],
         ['Text spacing', f.textSpacing, 'Panel spacing', f.panelSpacing], ['End spacing', f.endSpacing, null, null],
         ['Fixed width', f.fixedWidth, 'To Inside', f.toInside],
-        ['Filled Panel', f.filled, 'ReCreate Panel', f.recreate], ['Open Bottom', f.openBottom, null, null],
+        ['Filled Panel', f.filled, 'ReCreate Panel', f.recreate], ['Open Bottom', f.openBottom, 'Group panel and text', f.groupText],
       ]),
       el('div', { class: 'note', style: 'margin-top:6px' }, 'Select the lettering (or a panel to rebuild it), then Build Panel.'),
       el('fieldset', {}, el('legend', {}, 'Spacing'), grid([['Line gap', f.lineGap, 'Side gap', f.sideGap]])));
@@ -476,7 +485,7 @@
   // ===================== Corner Bevel / Frosted Connector =====================
   reg('chamfer', () => {
     const CH = T.chamfer;
-    const D = { ...CH.CHAMFER_DEFAULT, ...(MS.presets().chamfer || {}) };
+    const D = CH.dialogValues(MS.doc, MS.sel, 'chamfer', MS.presets().chamfer || {}); // the stone's own chamfer, else the preset
     const f = { cutIn: num(D.cutIn), runTop: num(D.runTop), runSide: num(D.runSide), corners: select(['Both', 'Left', 'Right'], D.corners), light: select(['Left', 'Right'], D.light), seeThrough: num(D.seeThrough) };
     const read = () => { const r = { cutIn: f.cutIn.get(), runTop: f.runTop.get(), runSide: f.runSide.get(), corners: f.corners.value, light: f.light.value, seeThrough: f.seeThrough.get() }; for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${k} needs a number.`); return r; };
     return modal({
@@ -492,7 +501,7 @@
   });
   reg('connector', () => {
     const CH = T.chamfer;
-    const D = { ...CH.CONNECTOR_DEFAULT, ...(MS.presets().connector || {}) };
+    const D = CH.dialogValues(MS.doc, MS.sel, 'connector', MS.presets().connector || {}); // the stone's own connector, else the preset
     const inset = num(D.inset), depth = num(D.depth);
     const read = () => { const r = { inset: inset.get(), depth: depth.get() }; if (!(r.inset >= 0) || !(r.depth > 0)) throw new Error('Inset and depth need numbers in inches.'); return r; };
     return modal({

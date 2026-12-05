@@ -188,18 +188,18 @@ test('G-7 Flip Sides mirrors each piece about its own stone; stones, chamfers an
   const p1 = P.buildPanel(e, [t1.id], {}), p2 = P.buildPanel(e, [t2.id], {});
   LY.reverseFacings(e, e.objects.map((o) => o.id));
   near(G.bbox(e.die('1').path).cx, c1, 1e-9, 'die 1 stays'); near(G.bbox(e.die('2').path).cx, c2, 1e-9, 'die 2 stays');
-  near(e.bbox(e.members(p1.groupId).map((o) => o.id)).cx, c1 + 6, 1e-6, 'panel 1 flipped on stone 1');
-  near(e.bbox(e.members(p2.groupId).map((o) => o.id)).cx, c2 + 6, 1e-6, 'panel 2 flipped on stone 2');
+  near(e.bbox(p1.ids).cx, c1 + 6, 1e-6, 'panel 1 flipped on stone 1');
+  near(e.bbox(p2.ids).cx, c2 + 6, 1e-6, 'panel 2 flipped on stone 2');
 });
 
 test('G-8 Stretching a panel rebuilds it (lines stay 0.09, lettering keeps its height); condensing text keeps the capital', () => {
   const d = new Doc();
   const t = L.addText(d, { text: 'SMITH', capHeight: 1.5, x: 0, y: 10 });
   const res = P.buildPanel(d, [t.id], { style: 'Single Line' });
-  const ring = () => d.members(res.groupId).find((o) => o.part === 'panel-hardline');
+  const ring = () => P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
   const box = (p, odd) => G.unionBox(p.filter((_, i) => (G.nest(p)[i].depth % 2 === 1) === odd).map((sp) => G.bbox([sp])));
   const inner0 = box(ring().path, true);
-  const all = d.members(res.groupId).map((o) => o.id);
+  const all = res.ids; // the panel and its lettering, picked together
   const bb = d.bbox(all);
   CMD.scale(d, all, 1.5, 1, bb.cx, bb.cy);
   const inner = box(ring().path, true), outer = box(ring().path, false);

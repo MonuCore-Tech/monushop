@@ -40,17 +40,28 @@
       });
     },
     knockOut() { MS.canvas.setTool('knockout'); MS.status('Show Polish: click a frost piece to knock it out (polish shows). Esc to stop.'); },
-    bold(e) { MS.run('Bold', () => { need(1, 'the shapes'); const st = pr().boldStep || FT.BOLD_STEP; FT.bold(MS.doc, MS.sel, st, !!(e && e.shiftKey)); MS.status(`${e && e.shiftKey ? 'Thinned' : 'Bolded'} ${MS.fmt(st)} in per side. Re-apply the letter height after bolding lettering.`); }); },
+    bold(e) { MS.run('Bold', () => { need(1, 'the shapes'); const st = pr().boldStep || FT.BOLD_STEP; const sel = MS.sel.slice(); const had = new Set(MS.doc.objects.map((o) => o.id)); const r = FT.bold(MS.doc, sel, st, !!(e && e.shiftKey)); MS.select(MS.doc.objects.filter((o) => sel.includes(o.id) || !had.has(o.id)).map((o) => o.id)); if (!r.count) throw new Error('Nothing to bold: select shapes or lettering.'); MS.status(`${e && e.shiftKey ? 'Thinned' : 'Bolded'} ${r.count} piece(s) ${MS.fmt(st)} in per side.${r.converted ? ` ${r.converted} line(s) of lettering turned into curves first (no longer retypeable).` : ''}`); }); },
     frostedOutline() { MS.run('Hard-Line Border', () => { need(1, 'the shape'); const m = FT.frostedOutline(MS.doc, MS.sel, pr().outlineBand || FT.BLAST_LINE); MS.status(`Frosted outline: ${m.length} black band(s), faces Frost.`); }); },
+    async grain(e) {
+      await MS.run('Grain', async () => {
+        need(1, 'the pieces');
+        const first = MS.doc.get(MS.sel[0]);
+        const cur = (first && first.grainAngle) || 0;
+        // quick turn: Shift-click turns the grain 90 degrees; a plain click asks for any angle (0 = level, 90 = upright)
+        const v = e && e.shiftKey ? (cur + 90) % 180 : await askNumber('Grain direction', 'Granite grain angle in degrees for the selected pieces (0 = as the tile runs, 90 = turned upright):', cur);
+        if (v == null) return;
+        const n = core.commands.setGrain(MS.doc, MS.sel, v);
+        MS.status(`Grain set to ${MS.fmt(v, 1)} degrees on ${n} piece(s). Shows in the granite proof, PDF and picture.`);
+      });
+    },
     async autoSize() {
       await MS.run('Size by Line', async () => {
-        if (MS.sel.length < 2) throw new Error('Select the reference line first, then Shift-click the object.');
-        const lineId = MS.sel[0];
-        const objs = MS.sel.filter((id) => id !== lineId);
+        if (MS.sel.length < 2) throw new Error('Select the reference line and the object (either order).');
+        const sel = MS.sel.slice();
         const v = await askNumber('Size by Line', 'What should the reference line measure (inches)? 0 = just remove the line.', '');
         if (v == null) return;
-        const k = FT.autoSize(MS.doc, lineId, objs, v);
-        MS.select(objs.filter((id) => MS.doc.get(id)));
+        const k = FT.autoSize(MS.doc, sel, v);
+        MS.select(sel.filter((id) => MS.doc.get(id)));
         const b = MS.selBox();
         MS.status(`Size by Line: scaled x${MS.fmt(k, 4)}${b ? `, now ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in` : ''}; reference line removed.`);
       });
@@ -167,7 +178,8 @@
     B('KnockOut', 'SP', 'Show Polish: click frost pieces to knock them out, until Esc', () => tools.knockOut(), 'knockout'),
     B('BoldObject', 'TK', 'Thicken: 0.015 in per side per click (Shift = thinner)', (e) => tools.bold(e)),
     B('FrostedOutline', 'HB', 'Hard-Line Border: black 0.09 in band around the shape, face Frost', () => tools.frostedOutline()),
-    B('AutoSize', 'SL', 'Size by Line: pick the reference line, Shift-pick the object, type what the line should measure', () => tools.autoSize()),
+    B('Grain', 'GR', 'Grain: which way the granite runs on the selected pieces (Shift = turn 90 degrees)', (e) => tools.grain(e)),
+    B('AutoSize', 'SL', 'Size by Line: select the reference line and the object (either order), type what the line should measure', () => tools.autoSize()),
     B('Min Line', 'ML', 'Min Line: draw a reference line across a typical v-line, select it, Shift-select the art: every v-line to 0.09 in', () => tools.blastable()),
     B(null, 'LW', 'Line Width: selected outlines to the hard-line width (0.09 in)', () => tools.lineWidthBlast()),
     B('Outline to Shape', 'OS', 'Outline to Shape: outlines become filled cuttable shapes', () => tools.cuttable()),

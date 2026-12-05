@@ -22,12 +22,13 @@ function scale(doc, ids, sx, sy, cx, cy, opts = {}) {
     const all = doc.expand(ids);
     const handled = new Set(), bgs = new Set();
     if (opts.keepLines !== false) {
-      const gids = [...new Set(all.map((id) => doc.get(id).group).filter((g) => g && doc.groups[g] && doc.groups[g].name === 'MonuShop Panel'))];
-      for (const gid of gids) {
-        const done = P.rescalePanel(doc, gid, sx, sy, cx, cy);
+      const keys = [...new Set(all.map((id) => P.partKey(doc, doc.get(id))).filter(Boolean))];
+      const picked = new Set(all);
+      for (const key of keys) {
+        const done = P.rescalePanel(doc, key, sx, sy, cx, cy, picked);
         if (!done) continue;
-        done.forEach((id) => handled.add(id));
-        doc.members(gid).filter((m) => m.part === 'engaged-background').forEach((m) => bgs.add(m.id));
+        done.ids.forEach((id) => handled.add(id));
+        done.backgrounds.forEach((id) => { handled.add(id); bgs.add(id); });
       }
     }
     const rest = all.filter((id) => !handled.has(id) && doc.get(id));
@@ -137,4 +138,18 @@ function inMarquee(doc, x0, y0, x1, y1) {
   return doc.objects.filter((o) => { const bb = doc.bbox(o); const lay = doc.layer(o.layer); return bb && !(lay && (lay.visible === false || lay.locked)) && bb.x0 >= a && bb.x1 <= c && bb.y0 >= b && bb.y1 <= d; }).map((o) => o.id);
 }
 
-module.exports = { move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };
+// Grain: which way the granite pattern runs on each picked piece (degrees, 0 = as the tile is drawn) and
+// where the pattern starts (inches). Saved with the piece; used by the screen proof, the PDF and the picture.
+function setGrain(doc, ids, angle, offset) {
+  if (!Number.isFinite(angle)) throw new Error('Type a grain angle in degrees.');
+  return doc.transaction('Grain', () => {
+    const objs = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && (o.type === 'shape' || o.type === 'text'));
+    for (const o of objs) {
+      o.grainAngle = ((angle % 360) + 360) % 360;
+      if (offset) o.grainOffset = [+offset[0] || 0, +offset[1] || 0];
+    }
+    return objs.length;
+  });
+}
+
+module.exports = { setGrain, move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };

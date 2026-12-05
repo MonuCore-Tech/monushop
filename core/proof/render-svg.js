@@ -43,12 +43,20 @@ function drawItems(doc, opts = {}) {
       finish = finish || STYLE_FINISH[o.style] || 'Black';
       fill = doc.fillOf({ ...o, finish }) || '#000000';
     } else fill = doc.fillOf(o);
-    const item = { kind: 'path', path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
+    const item = { kind: 'path', id: o.id, path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
+    let strips = [];
     if (view === 'granite' && granite && finish && !part.startsWith('shade-')) {
       const slot = GR.finishSlot(finish, granite);
-      if (slot && granite.finishes[slot]) { item.slot = slot; item.tile = granite.finishes[slot]; }
+      if (slot && granite.finishes[slot]) {
+        // the piece's own grain direction and offset (banded stones run different ways on different pieces)
+        const off = Array.isArray(o.grainOffset) ? o.grainOffset : [0, 0];
+        Object.assign(item, { slot, tile: granite.finishes[slot], tw: granite.tileInches, th: granite.tileInches, angle: +o.grainAngle || 0, ox: +off[0] || 0, oy: +off[1] || 0, repeat: null });
+      }
+      if (finish === 'Rock Pitch') {
+        strips = GR.pitchStrips(granite, G.bbox(p)).map((st) => ({ ...item, ...st, angle: 0, stroke: null }));
+      }
     }
-    items.push(item);
+    items.push(item, ...strips);
   }
   const box = G.unionBox(items.map((it) => (it.kind === 'image' ? { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h } : G.bbox(it.path))));
   return { items, box };
@@ -88,13 +96,20 @@ function renderSvg(doc, opts = {}) {
   const fr = frame(box, margin);
   const defs = [];
   const patIds = new Map();
+  // one pattern per (image, size, angle, offset, strip); a pitch strip's pattern is one strip deep, so it
+  // repeats along its edge only
   const patternFor = (it) => {
-    if (patIds.has(it.tile)) return patIds.get(it.tile);
+    const b = G.bbox(it.path);
+    const tw = n4(it.tw || opts.granite.tileInches), th = n4(it.th || opts.granite.tileInches);
+    const pw = it.repeat === 'y' ? n4(tw + b.w + 1) : tw, ph = it.repeat === 'x' ? n4(th + b.h + 1) : th;
+    const a = n4(it.angle || 0), ox = n4(it.ox || 0), oy = n4(it.oy || 0);
+    const key = [it.tile, tw, th, pw, ph, a, ox, oy].join('|');
+    if (patIds.has(key)) return patIds.get(key);
     const id = `granite-${it.slot}-${patIds.size}`;
-    const t = n4(opts.granite.tileInches);
-    defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="0" y="0" width="${t}" height="${t}">` +
-      `<image href="${esc(imageUrl(it.tile, opts.embedImages))}" x="0" y="0" width="${t}" height="${t}" preserveAspectRatio="none"/></pattern>`);
-    patIds.set(it.tile, id);
+    const tf = a || ox || oy ? ` patternTransform="translate(${ox} ${n4(-oy)}) rotate(${n4(-a)})"` : '';
+    defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="0" y="0" width="${pw}" height="${ph}"${tf}>` +
+      `<image href="${esc(imageUrl(it.tile, opts.embedImages))}" x="0" y="0" width="${tw}" height="${th}" preserveAspectRatio="none"/></pattern>`);
+    patIds.set(key, id);
     return id;
   };
   const body = [];
@@ -124,4 +139,43 @@ function renderSvg(doc, opts = {}) {
   return out.join('\n');
 }
 
-module.exports = { renderSvg, drawItems, frame, STYLE_FINISH, imageUrl };
+/**
+ * Where a granite image lands for a tiled item, in tile space: page point = (ox, oy) + rotate(angle) * q.
+ * The image's top-left is at q = (0, 0) and it covers q.x 0..tw, q.y 0..-th (one tile), repeated; strips
+ * repeat along x only (repeat 'x') or y only ('y'). Returns the tile cells covering the item's box:
+ * [{ qx, qy, w, h }] with (qx, qy) the cell's lower-left corner in tile space.
+ */
+function tileCells(it) {
+  const a = ((it.angle || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const b = G.bbox(it.path);
+  const corners = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => {
+    const dx = x - (it.ox || 0), dy = y - (it.oy || 0);
+    return [c * dx + s * dy, -s * dx + c * dy];
+  });
+  const qx0 = Math.min(...corners.map((q) => q[0])), qx1 = Math.max(...corners.map((q) => q[0]));
+  const qy0 = Math.min(...corners.map((q) => q[1])), qy1 = Math.max(...corners.map((q) => q[1]));
+  const tw = it.tw, th = it.th;
+  let i0 = Math.floor(qx0 / tw), i1 = Math.ceil(qx1 / tw) - 1;
+  let j0 = Math.floor(-qy1 / th), j1 = Math.ceil(-qy0 / th) - 1; // cell j covers q.y from -(j+1)th to -j th
+  if (it.repeat === 'x') { j0 = Math.max(j0, 0); j1 = Math.min(j1, 0); }
+  if (it.repeat === 'y') { i0 = Math.max(i0, 0); i1 = Math.min(i1, 0); }
+  const out = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) out.push({ qx: i * tw, qy: -(j + 1) * th, w: tw, h: th });
+  return out;
+}
+// Colour sampler for a tiled item: (x, y) page inches -> [u, v] in the image (0..1), or null outside a strip
+function tileUV(it) {
+  const a = ((it.angle || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const tw = it.tw, th = it.th, ox = it.ox || 0, oy = it.oy || 0;
+  return (x, y) => {
+    const dx = x - ox, dy = y - oy;
+    const qx = c * dx + s * dy, qy = -s * dx + c * dy;
+    if (it.repeat === 'x' && !(qy <= 0 && qy > -th)) return null;
+    if (it.repeat === 'y' && !(qx >= 0 && qx < tw)) return null;
+    let u = (qx / tw) % 1; if (u < 0) u += 1;
+    let v = (-qy / th) % 1; if (v < 0) v += 1;
+    return [u, v];
+  };
+}
+
+module.exports = { renderSvg, drawItems, frame, STYLE_FINISH, imageUrl, tileCells, tileUV };

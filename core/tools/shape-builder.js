@@ -27,12 +27,34 @@ function nextStoneId(doc) {
   return String(ids.length ? Math.max(...ids) + 1 : 1);
 }
 
+const HAND_TOL = 0.001; // in: a die more than this off its recipe was resized by hand
+
+// What OK does when Stone Builder opens (the dialog shows `recipe`):
+//   'replace' a stone part is picked: that stone, on its own recipe
+//   'new'     nothing is drawn yet: the first stone
+//   'ask'     stones are drawn but none is picked: ask "replace stone N, or add a new one?" before building
+function openState(doc, selectedIds = [], defaults = null) {
+  const picked = doc.expand(selectedIds).map((id) => doc.get(id)).find((o) => o && o.stoneId != null && (isStonePart(o) || (o.part || '').startsWith('shade-') || o.part === 'panel-connector'));
+  if (picked && doc.die(picked.stoneId)) { const sid = String(picked.stoneId); return { mode: 'replace', stoneId: sid, recipe: recipeOf(doc, sid) }; }
+  const ids = doc.stoneIds();
+  const recipe = { ...S.DEFAULT_RECIPE, ...(defaults || {}) };
+  if (!ids.length) return { mode: 'new', stoneId: null, recipe };
+  return { mode: 'ask', stoneId: ids[ids.length - 1], recipe };
+}
+
 // The stone's own recipe (re-open Stone Builder on it). Older stones without one get die/base measured.
 function recipeOf(doc, stoneId) {
   const die = doc.die(stoneId);
   if (!die) return null;
-  if (die.recipe) return { ...S.DEFAULT_RECIPE, ...die.recipe };
   const b = G.bbox(die.path);
+  if (die.recipe) {
+    // a die stretched or node-edited by hand: the measured size wins over the stored one, and it says so
+    const r = { ...S.DEFAULT_RECIPE, ...die.recipe };
+    if (Math.abs(b.w - r.dieLength) > HAND_TOL || Math.abs(b.h - r.dieHeight) > HAND_TOL) {
+      r.dieLength = +b.w.toFixed(4); r.dieHeight = +b.h.toFixed(4); r.handEdited = true;
+    }
+    return r;
+  }
   const base = doc.base(stoneId);
   const r = { ...S.DEFAULT_RECIPE, dieLength: b.w, dieHeight: b.h };
   if (base) { const bb = G.bbox(base.path); r.baseLength = bb.w; r.baseHeight = bb.h; r.includeBase = true; } else r.includeBase = false;
@@ -46,20 +68,13 @@ function dress(piece, applyFills) {
   return o;
 }
 
-// top-level units on the page: each group as one piece, each ungrouped object on its own
+// top-level units on the page: each group as one piece, each panel with its lettering as one piece, each
+// other object on its own
 function units(doc, skip) {
-  const out = [];
-  const seen = new Set();
-  for (const o of doc.objects) {
-    if (skip.has(o.id)) continue;
-    if (o.group) {
-      if (seen.has(o.group)) continue;
-      seen.add(o.group);
-      const ms = doc.members(o.group).filter((m) => !skip.has(m.id));
-      out.push({ ids: ms.map((m) => m.id), objs: ms });
-    } else out.push({ ids: [o.id], objs: [o] });
-  }
-  return out;
+  const P = require('./panels');
+  return P.unitsOf(doc, doc.objects.filter((o) => !skip.has(o.id)).map((o) => o.id), { allPanels: true })
+    .map((u) => { const ids = u.ids.filter((id) => !skip.has(id)); return { ids, objs: ids.map((id) => doc.get(id)) }; })
+    .filter((u) => u.ids.length);
 }
 
 /**
@@ -180,4 +195,4 @@ function groupUnits(doc, objs) {
   return out;
 }
 
-module.exports = { buildStone, recipeOf, targetStone, nextStoneId };
+module.exports = { buildStone, recipeOf, openState, targetStone, nextStoneId };

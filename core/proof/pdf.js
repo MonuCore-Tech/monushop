@@ -5,7 +5,7 @@ const fs = require('fs');
 const zlib = require('zlib');
 const F = require('../finish');
 const G = require('../geom');
-const { drawItems, frame } = require('./render-svg');
+const { drawItems, frame, tileCells } = require('./render-svg');
 
 const num = (v) => {
   const r = Math.round(v * 10000) / 10000;
@@ -106,15 +106,14 @@ function exportPdf(doc, opts = {}) {
     const ops = pathOps(it.path);
     const im = it.tile ? imageFor(it.tile) : null;
     if (im) {
-      const t = opts.granite.tileInches;
-      const b = G.bbox(it.path);
+      const ti = tiled(it, opts.granite);
       c += ops + 'W* n\n';
-      // tiles line up with the SVG pattern grid (tile corners on multiples of tileInches)
-      for (let x = Math.floor(b.x0 / t) * t; x < b.x1; x += t) {
-        for (let y = Math.floor(b.y0 / t) * t; y < b.y1; y += t) {
-          c += `q ${num(t)} 0 0 ${num(t)} ${num(x)} ${num(y)} cm /${im.name} Do Q\n`;
-        }
-      }
+      // tiles line up with the SVG pattern grid, turned and shifted by the piece's grain angle and offset
+      const a = (ti.angle * Math.PI) / 180;
+      const turned = ti.angle || ti.ox || ti.oy;
+      if (turned) c += `q ${num(Math.cos(a))} ${num(Math.sin(a))} ${num(-Math.sin(a))} ${num(Math.cos(a))} ${num(ti.ox)} ${num(ti.oy)} cm\n`;
+      for (const cell of tileCells(ti)) c += `q ${num(cell.w)} 0 0 ${num(cell.h)} ${num(cell.qx)} ${num(cell.qy)} cm /${im.name} Do Q\n`;
+      if (turned) c += 'Q\n';
       c += 'Q\n';
       if (it.stroke) c += `q\n${alpha ? `/${alpha} gs\n` : ''}${color(it.stroke.color)} RG ${num(it.stroke.width)} w\n${ops}S\nQ\n`;
       continue;
@@ -179,4 +178,25 @@ function exportPdf(doc, opts = {}) {
   return out;
 }
 
-module.exports = { exportPdf, jpegInfo };
+function tiled(it, granite) {
+  return { tw: granite.tileInches, th: granite.tileInches, angle: 0, ox: 0, oy: 0, ...it, ...(it.tw ? {} : { tw: granite.tileInches, th: granite.tileInches }) };
+}
+/**
+ * Where each granite image is placed in the PDF proof (for checking): [{ id, slot, x, y, w, h, angle }], with
+ * (x, y) the image's lower-left corner on the page.
+ */
+function granitePlacements(doc, opts = {}) {
+  const { items } = drawItems(doc, opts);
+  const out = [];
+  for (const it of items) {
+    if (it.kind !== 'path' || !it.tile) continue;
+    const ti = tiled(it, opts.granite);
+    const a = (ti.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    for (const cell of tileCells(ti)) {
+      out.push({ id: it.id, slot: it.slot, x: ti.ox + c * cell.qx - s * cell.qy, y: ti.oy + s * cell.qx + c * cell.qy, w: cell.w, h: cell.h, angle: ti.angle });
+    }
+  }
+  return out;
+}
+
+module.exports = { granitePlacements, exportPdf, jpegInfo };

@@ -100,4 +100,19 @@ function connectorInner(doc, die, recipe) {
   }, { front: die.id });
 }
 
-module.exports = { CHAMFER_DEFAULT, CONNECTOR_DEFAULT, ownerKey, findDie, applyChamfer, applyConnector, validateChamfer };
+// Starting values for the Corner Bevel / Frosted Connector dialogs: the picked stone's own settings when it
+// already has a chamfer (or connector), otherwise the preset. kind: 'chamfer' | 'connector'.
+function dialogValues(doc, ids, kind, preset = {}) {
+  const base = kind === 'connector' ? { ...CONNECTOR_DEFAULT, ...preset } : { ...CHAMFER_DEFAULT, ...preset };
+  const die = findDie(doc, ids || []);
+  if (!die) return base;
+  const key = ownerKey(die);
+  const part = kind === 'connector' ? 'panel-connector' : 'shade-chamfer';
+  const own = doc.objects.find((o) => o.part === part && o.owner === key && o.recipe);
+  if (!own) return base;
+  const out = { ...base };
+  for (const k of Object.keys(base)) if (own.recipe[k] != null) out[k] = own.recipe[k];
+  return out;
+}
+
+module.exports = { dialogValues, CHAMFER_DEFAULT, CONNECTOR_DEFAULT, ownerKey, findDie, applyChamfer, applyConnector, validateChamfer };

@@ -29,6 +29,7 @@ function setLetterHeight(doc, ids, height, ref = 'H') {
         if (Math.abs(T.measureCap(t, ref) - height) < 1e-7) break;
       }
     }
+    refreshEngaged(doc, texts.map((t) => t.id)); // a raised-letter background follows the new height
     return { count: texts.length, measured: T.measureCap(texts[0], ref) };
   });
 }
@@ -40,7 +41,8 @@ function setLetterStyle(doc, ids, style, outline = 0) {
   if (!fin) throw new Error(`Unknown letter style "${style}"`);
   if (outline > 0 && st === 'vcut') throw new Error("V-Cut letters don't take an outline - pick Frost or Polish, or untick Outline.");
   return doc.transaction('Letter Style', () => {
-    const objs = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && (o.type === 'text' || o.type === 'shape'));
+    // lettering only: panel lines, fills, raised-letter backgrounds, stone pieces and proof shading are never restyled
+    const objs = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && (o.type === 'text' || (o.type === 'shape' && !/^(panel-|engaged-|stone-|shade-)/.test(o.part || ''))));
     if (!objs.length) throw new Error('No lettering in the selection.');
     for (const o of objs) {
       doc.setFinish(o, fin);
@@ -50,6 +52,28 @@ function setLetterStyle(doc, ids, style, outline = 0) {
     }
     return objs.length;
   });
+}
+
+// One text per line: a multi-line text becomes separate live texts at the same places (same font, height,
+// alignment and style), so each line can be spaced and nudged on its own. Returns the texts, top line first.
+function splitLines(doc, t) {
+  const lines = String(t.text || '').split('\n');
+  if (lines.length < 2 || t.type !== 'text') return [t];
+  const cap = t.capHeight || 1;
+  const gap = t.lineGap != null ? t.lineGap : 0.5 * cap;
+  const props = { ...t };
+  delete props.id;
+  const out = [t];
+  let prev = t;
+  for (let i = 1; i < lines.length; i++) {
+    const n = doc.add({ ...props, text: lines[i], y: t.y - i * (cap + gap), lineGap: null }, { front: prev.id });
+    out.push(n); prev = n;
+  }
+  t.text = lines[0]; t.lineGap = null;
+  for (const bg of doc.objects.filter((o) => o.part === 'engaged-background' && o.recipe && (o.recipe.texts || []).includes(t.id))) {
+    bg.recipe = { ...bg.recipe, texts: [...bg.recipe.texts, ...out.slice(1).map((n) => n.id)] };
+  }
+  return out;
 }
 
 // Quick Edit: every text on the page
@@ -126,4 +150,4 @@ function textToShapes(doc, t) {
   return out;
 }
 
-module.exports = { ENGAGED_MARGIN, OUTLINE_BAND, addText, setLetterHeight, setLetterStyle, quickEditList, retype, buildEngaged, refreshEngaged, textToShapes };
+module.exports = { ENGAGED_MARGIN, OUTLINE_BAND, addText, splitLines, setLetterHeight, setLetterStyle, quickEditList, retype, buildEngaged, refreshEngaged, textToShapes };
