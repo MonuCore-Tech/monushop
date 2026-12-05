@@ -1,0 +1,28 @@
+# Builds the Windows installer on GitHub's own Windows machine and publishes it as a Release.
+# Runs when a version tag (v0.2.0, v0.3.0, ...) is pushed. The installed program's
+# Help > Check for Updates reads these Releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run unit
+      - name: Build and publish the installer
+        run: npx electron-builder --win nsis --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -10,6 +10,52 @@ const os = require('os');
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, safeStorage } = require('electron');
 const mixfont = require('./mixfont');
 
+// ---------- updates (GitHub Releases of MonuCore-Tech/monushop) ----------
+// Nothing is downloaded or installed without the user saying yes.
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch (e) { autoUpdater = null; }
+let pendingInstall = false;
+let manualCheck = false;
+function setupUpdater() {
+  if (!autoUpdater || SMOKE || !app.isPackaged) return;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.on('update-available', async (info) => {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info', buttons: ['Download it', 'Not now'], defaultId: 0, cancelId: 1, noLink: true,
+      title: 'Update available', message: `MonuShop ${info.version} is available (you have ${app.getVersion()}).`,
+      detail: 'It downloads in the background while you keep working. You choose when to restart.',
+    });
+    if (r.response === 0) { send('status', `Downloading MonuShop ${info.version}...`); autoUpdater.downloadUpdate().catch((err) => send('status', 'Update download failed: ' + err.message)); }
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: 'No updates', message: `You have the newest MonuShop (${app.getVersion()}).`, noLink: true });
+    manualCheck = false;
+  });
+  autoUpdater.on('download-progress', (p) => send('status', `Downloading the update... ${Math.round(p.percent || 0)}%`));
+  autoUpdater.on('update-downloaded', async (info) => {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1, noLink: true,
+      title: 'Update ready', message: `MonuShop ${info.version} is ready to install.`,
+      detail: 'MonuShop will close (asking about unsaved work first), update, and start again.',
+    });
+    if (r.response === 0) { pendingInstall = true; send('closeRequest'); }
+    else send('status', `MonuShop ${info.version} is downloaded; it installs next time you choose Help > Check for Updates.`);
+  });
+  autoUpdater.on('error', (err) => {
+    if (manualCheck) dialog.showMessageBox(win, { type: 'warning', title: 'Update check failed', message: 'Could not check for updates.', detail: String(err && err.message || err).slice(0, 400), noLink: true });
+    manualCheck = false;
+  });
+}
+function checkForUpdates(manual) {
+  if (!autoUpdater || !app.isPackaged) {
+    if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Updates', message: 'Updates work in the installed program (not when run from source).', noLink: true });
+    return;
+  }
+  manualCheck = !!manual;
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
 const appRoot = path.join(__dirname, '..');
 const core = require(path.join(appRoot, 'core'));
 const SMOKE = process.argv.includes('--smoke');
@@ -87,7 +133,7 @@ function buildMenu() {
         { role: 'toggleDevTools' },
       ],
     },
-    { label: 'Help', submenu: [item('About MonuShop', 'about')] },
+    { label: 'Help', submenu: [{ label: 'Check for Updates...', click: () => checkForUpdates(true) }, { type: 'separator' }, item('About MonuShop', 'about')] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -129,7 +175,11 @@ ipcMain.handle('mixfont:generate', async (e, o) => {
   const r = await mixfont.generate(app, safeStorage, o, (status, pct) => { if (win && !win.isDestroyed()) win.webContents.send('mixfont:progress', status, pct); });
   return r;
 });
-ipcMain.on('app:close', () => { allowClose = true; if (win) win.close(); });
+ipcMain.on('app:close', () => {
+  allowClose = true;
+  if (pendingInstall && autoUpdater) { setImmediate(() => autoUpdater.quitAndInstall(false, true)); return; }
+  if (win) win.close();
+});
 ipcMain.on('recent', (e, list) => { recent = Array.isArray(list) ? list.slice(0, 8) : []; buildMenu(); });
 ipcMain.handle('dialog:unsaved', async (e, { name, what } = {}) => {
   const r = await dialog.showMessageBox(win, {
@@ -155,6 +205,9 @@ ipcMain.on('smoke:result', async (e, result) => {
 app.whenReady().then(() => {
   buildMenu();
   createWindow();
+  setupUpdater();
+  // a quiet check shortly after start-up; it only speaks up when there is something new
+  if (!SMOKE) setTimeout(() => checkForUpdates(false), 15000).unref();
   if (SMOKE) {
     setTimeout(() => {
       const out = process.env.MONUSHOP_SMOKE_OUT;

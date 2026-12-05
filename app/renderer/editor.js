@@ -255,6 +255,7 @@
   }
   MS.cmd = cmd;
   ipc.on('menu', (e, name, arg) => cmd(name, arg));
+  ipc.on('status', (e, msg) => MS.status(msg));
 
   // ---------- keyboard ----------
   const FINISH_KEYS = { 0: 'Black', 3: 'White', 4: 'Frost', 5: 'Rock Pitch', 6: 'Polish', 7: 'Rough Rock', 8: 'Starburst' };

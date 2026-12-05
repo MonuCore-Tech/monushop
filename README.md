@@ -37,6 +37,12 @@ npm run smoke             # start-up check: runs the full job through the window
 - `MONUSHOP_SKIP_INSTALLER=1 npm test` skips building the installer.
 - Point the tests at your assets with `MONUSHOP_ASSETS=/path/to/monushop-assets`.
 
+## Updates
+
+The installed program checks for a newer version shortly after it starts and from **Help > Check for Updates**. It asks before downloading and again before restarting (and asks about unsaved work first). Versions come from this repo's Releases.
+
+**Publishing a new version:** bump `version` in `package.json`, commit, then push a tag with the same number (`git tag v0.3.0 && git push origin v0.3.0`). GitHub builds the Windows installer and publishes the Release; installed copies pick it up.
+
 ## Build the installer
 
 ```
