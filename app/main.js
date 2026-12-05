@@ -141,6 +141,7 @@ function buildMenu() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, title: 'MonuShop', show: !SMOKE,
+    icon: path.join(appRoot, 'build', 'icon.png'),
     backgroundColor: '#f2f2f2',
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
   });
@@ -207,7 +208,7 @@ app.whenReady().then(() => {
   createWindow();
   setupUpdater();
   // a quiet check shortly after start-up; it only speaks up when there is something new
-  if (!SMOKE) setTimeout(() => checkForUpdates(false), 15000).unref();
+  if (!SMOKE && core.settings.load(settingsFile()).checkForUpdates !== false) setTimeout(() => checkForUpdates(false), 15000).unref();
   if (SMOKE) {
     setTimeout(() => {
       const out = process.env.MONUSHOP_SMOKE_OUT;

@@ -83,6 +83,10 @@ A granite library is a folder with one subfolder per granite. Each holds `granit
 
 `tileInches` is the true width of the sample, so tiles are laid at real size. One seamless image per finish. Black and White stay solid; Rock Pitch and Rough Rock use `rough`; Starburst falls back to `rough` when a granite has none.
 
+## Code signing and privacy
+
+Installers are built by GitHub Actions from this repository. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for who can release, what gets signed, and exactly when MonuShop uses the internet (update check, optional MixFont fonts — nothing else).
+
 ## License
 
 MonuShop is free software under the [MIT License](LICENSE): use it, change it, share it, even sell it. It comes **as is, with no warranty** — check every proof and cut file before cutting stone; the authors are not liable for any damage or loss.

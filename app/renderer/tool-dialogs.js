@@ -561,6 +561,7 @@
     bgPick.addEventListener('change', () => { const w = document.getElementById('canvas-wrap'); if (w) w.setAttribute('data-bg', bgPick.value); });
     const edgesBox = el('input', { type: 'checkbox', checked: s.showEdges !== false });
     const autoMin = el('input', { type: 'text', class: 'num', value: String(s.autosaveMinutes == null ? 2 : s.autosaveMinutes) });
+    const updBox = el('input', { type: 'checkbox', checked: s.checkForUpdates !== false });
     const keyInp = el('input', { type: 'password', style: 'width:330px', placeholder: 'paste the key from mixfont.com/console/keys', autocomplete: 'off' });
     const keyState = el('span', { class: 'note' }, '');
     MS.ipc.invoke('mixfont:hasKey').then((has) => { keyState.textContent = has ? 'Saved on this computer (encrypted). Leave blank to keep it.' : 'No key saved.'; });
@@ -572,7 +573,8 @@
     const lookRows = el('div', {},
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Work area colour'), bgPick, el('span', { class: 'note' }, 'kept off the grays so every finish shows')),
       el('div', { class: 'row' }, el('label', {}, edgesBox, ' Show a thin edge around every piece on screen (never in proofs or cut files)')),
-      el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Autosave every'), autoMin, el('span', {}, 'minutes (0 = off). Unsaved work is offered back after a crash.')));
+      el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Autosave every'), autoMin, el('span', {}, 'minutes (0 = off). Unsaved work is offered back after a crash.')),
+      el('div', { class: 'row' }, el('label', {}, updBox, ' Check for a new version when MonuShop starts (reads the public Releases page; nothing about you or your jobs is sent)')));
     return modal({
       title: 'Settings', name: 'settings', width: 640,
       body: el('div', {},
@@ -595,6 +597,7 @@
           keyInp.value = '';
           s.canvasColor = bgPick.value;
           s.showEdges = edgesBox.checked;
+          s.checkForUpdates = updBox.checked;
           { const m = Number(autoMin.value); s.autosaveMinutes = Number.isFinite(m) && m >= 0 ? m : 2; }
           for (const r of rows) s[r.key] = r.inp.value.trim();
           for (const [k, inp] of Object.entries(presetInputs)) { const v = inp.get(); if (Number.isFinite(v)) s.presets[k] = v; }

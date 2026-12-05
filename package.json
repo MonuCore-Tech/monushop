@@ -1,7 +1,7 @@
 {
   "name": "monushop",
   "productName": "MonuShop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Free stand-alone monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.",
   "main": "app/main.js",
   "private": true,
@@ -13,7 +13,6 @@
     "smoke": "electron . --smoke",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dir",
-    "icon": "node scripts/make-icon.js",
     "release:win": "electron-builder --win nsis --x64 --publish always"
   },
   "dependencies": {
@@ -40,19 +39,32 @@
       "package.json",
       "LICENSE*",
       "README.md",
-      "test/fixtures/standin-*.svg"
+      "test/fixtures/standin-*.svg",
+      "build/icon.png"
     ],
     "win": {
       "target": [
         "nsis"
       ],
       "signAndEditExecutable": false,
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+      "perMachine": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "license": "LICENSE",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MonuShop",
+      "artifactName": "MonuShop-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
     },
     "mac": {
       "target": [
@@ -74,7 +86,8 @@
         "repo": "monushop",
         "releaseType": "release"
       }
-    ]
+    ],
+    "copyright": "Copyright (c) 2026 Nick Kurz. MIT License."
   },
   "author": {
     "name": "MonuCore-Tech"
