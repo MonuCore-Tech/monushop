@@ -170,6 +170,7 @@ function loadFontFile(file) {
   // several AI-made fonts can carry the same inside name - then the file name tells them apart
   const had = registry.get(f.name);
   if (had && had.file !== file) f.name = path.basename(file).replace(/\.(otf|ttf)$/i, '');
+  if (f.name === BlockFont.name) f.name = `${f.name} (${path.basename(file)})`; // never replace the built-in font
   registry.set(f.name, f);
   return f;
 }

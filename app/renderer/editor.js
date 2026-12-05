@@ -421,7 +421,9 @@
     await MS.loadSettings();
     MS.applyLook();
     // fonts from the fonts folder (MixFont); the built-in block font is always there
-    try { const r = core.fonts.loadFontFolder(MS.folders().fonts); if (r.loaded.length) MS.font = r.loaded[0]; } catch (e) { console.warn('fonts', e); }
+    // the MonuShop fonts that ship with the program, then the shop's own fonts folder (MixFont etc.)
+    try { const b = core.fonts.loadFontFolder(path.join(MS.appRoot, 'fonts')); if (b.loaded.includes('MonuShop Roman')) MS.font = 'MonuShop Roman'; } catch (e) { console.warn('bundled fonts', e); }
+    try { core.fonts.loadFontFolder(MS.folders().fonts); } catch (e) { console.warn('fonts', e); }
     fillFonts();
     MS.panels.renderLegend();
     MS.panels.loadGranites();
