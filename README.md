@@ -100,6 +100,6 @@ Shops and developers are welcome. Report a bug, confirm your cutter's settings, 
 
 ## License
 
-MonuShop is free software under the [MIT License](LICENSE): use it, change it, share it, even sell it. It comes **as is, with no warranty** — check every proof and cut file before cutting stone; the authors are not liable for any damage or loss.
+MonuShop is free software under the [Apache License 2.0](LICENSE): use it in your shop, change it, share it. It comes **as is, with no warranty**. Check every proof and cut file before cutting stone; the authors are not liable for any damage or loss. Versions 0.3.1 and earlier were released under the MIT License (see [NOTICE](NOTICE)).
 
-The MonuShop fonts in `fonts/` ship with the program (see `fonts/README.md`). Art (MonuClip), the shop's own fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuShop" is the project's name, and the MonuCore name and logo (in `build/`) are trademarks — neither is covered by the MIT License. Forks are welcome under a different name and logo.
+The MonuShop fonts in `fonts/` ship with the program (see `fonts/README.md`). Art (MonuClip), the shop's own fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuShop" is the project's name, and the MonuCore name and logo (in `build/`) are trademarks, and neither is covered by the Apache License. Forks are welcome under a different name and logo.
