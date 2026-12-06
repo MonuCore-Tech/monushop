@@ -30,11 +30,14 @@ npm start                 # opens the program
 ```
 npm test                  # the acceptance suite: PASS / FAIL / BLOCKED per test and a score line
 npm run unit              # importer, proof and MixFont-client tests
+npm run app-test          # the real window, driven like the shop uses it: clicks the toolbar and dialogs,
+                          # checks the job and saves screenshots to test/app/shots (fresh user folder each test)
 npm run smoke             # start-up check: runs the full job through the window and exits
 ```
 
 - **BLOCKED** means the test needs something this machine doesn't have (fonts, a real cutter, the shop PC). It is not counted as a pass.
 - `MONUSHOP_SKIP_INSTALLER=1 npm test` skips building the installer.
+- App tests that need the online art or granite library are marked BLOCKED (not failed) when it can't be reached; the granite tests also run against a small local copy.
 - Point the tests at your assets with `MONUSHOP_ASSETS=/path/to/monushop-assets`.
 
 ## Updates

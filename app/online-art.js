@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const BASES = [
+const BASES = process.env.MONUSHOP_ART_BASE ? [process.env.MONUSHOP_ART_BASE] : [ // MONUSHOP_ART_BASE: a test or shop mirror
   'https://cdn.jsdelivr.net/gh/MonuCore-Tech/monuclip-art@main/',
   'https://raw.githubusercontent.com/MonuCore-Tech/monuclip-art/main/',
 ];

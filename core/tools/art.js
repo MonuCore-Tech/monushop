@@ -152,13 +152,31 @@ function vaseStone(doc, selectedIds = []) {
   return ids.length ? ids[ids.length - 1] : null;
 }
 
+// The built-in vase: a tapered body (narrow at the foot, wide under the rim) on a short foot, with a rim band
+// on top; drawn at w x h (the Stone Builder vase, 5 x 9 to start). Body Polish, rim and foot Frost.
+// GUESS: proportions (foot 0.5 in, rim 0.9 in, body 3.4 in at the bottom to 4.4 in at the top) - easy to change here.
+function builtInVase(w = 5, h = 9) {
+  const sx = w / 5, sy = h / 9;
+  const P = (pts) => G.polygon(pts.map(([x, y]) => [x * sx, y * sy]));
+  const body = P([[0.8, 0.5], [4.2, 0.5], [4.7, 8.1], [0.3, 8.1]]);
+  const foot = P([[0.6, 0], [4.4, 0], [4.4, 0.5], [0.6, 0.5]]);
+  const rim = P([[0, 8.1], [5, 8.1], [5, 9], [0, 9]]);
+  return [
+    { path: body, finish: 'Polish', name: 'body' },
+    { path: foot, finish: 'Frost', name: 'foot' },
+    { path: rim, finish: 'Frost', name: 'rim' },
+  ];
+}
+
 function addVase(doc, stoneId, shapes, opts = {}) {
   const die = doc.die(stoneId), base = doc.base(stoneId);
   if (!die || !base) throw new Error('The stone needs a die and a base for vases.');
   let warn = null;
   const res = doc.transaction('Vases', () => {
     // Set finishes off: the file's own fills and strokes are kept, as Art Library does
-    let items = opts.setFinishes === false ? shapes.map((s) => ({ path: s.path, finish: null, fill: s.fill || null, stroke: s.stroke || null })) : finishReady(shapes);
+    const rec0 = die.recipe || {};
+    let items = opts.builtIn ? builtInVase(rec0.vaseLength || 5, rec0.vaseHeight || 9)
+      : opts.setFinishes === false ? shapes.map((s) => ({ path: s.path, finish: null, fill: s.fill || null, stroke: s.stroke || null })) : finishReady(shapes);
     let bb = G.unionBox(items.map((p) => G.bbox(p.path)));
     // sized to the stone's own vase (Stone Builder's vase length x height, 5 x 9 to start), not the file's size
     const rec = die.recipe || {};
@@ -179,7 +197,7 @@ function addVase(doc, stoneId, shapes, opts = {}) {
         let path = G.translate(p.path, tx - bb.cx, nb.y1 - bb.y0);
         if (side < 0) path = G.mirrorX(path, db.cx).map(G.reverseSub);
         const look = p.finish ? { finish: p.finish, finishId: F.finishId(p.finish) } : { finish: null, fill: p.fill, stroke: p.stroke };
-        return doc.add({ type: 'shape', path, part: 'art-vase', ...look, stoneId, name: `Vase ${side > 0 ? 'right' : 'left'}` });
+        return doc.add({ type: 'shape', path, part: 'art-vase', ...look, stoneId, name: `Vase ${side > 0 ? 'right' : 'left'}${p.name ? ' ' + p.name : ''}`, ...(opts.builtIn ? { recipe: { builtInVase: true } } : {}) });
       });
       doc.group(made.map((o) => o.id), 'Vase');
       ids.push(...made.map((o) => o.id));
@@ -214,4 +232,4 @@ function ceramicPhoto(doc, opts = {}) {
   });
 }
 
-module.exports = { vaseStone, FIT, MIN_FEATURE, REFERENCE_HEIGHT, CERAMIC, loadArt, finishReady, checkFinishReady, prepareLibraryItem, insertDesign, addVase, ceramicPhoto };
+module.exports = { builtInVase, vaseStone, FIT, MIN_FEATURE, REFERENCE_HEIGHT, CERAMIC, loadArt, finishReady, checkFinishReady, prepareLibraryItem, insertDesign, addVase, ceramicPhoto };

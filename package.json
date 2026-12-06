@@ -13,7 +13,8 @@
     "smoke": "electron . --smoke",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dir",
-    "release:win": "electron-builder --win nsis --x64 --publish always"
+    "release:win": "electron-builder --win nsis --x64 --publish always",
+    "app-test": "node scripts/app-test.js"
   },
   "dependencies": {
     "clipper-lib": "6.4.2",
@@ -23,7 +24,8 @@
   },
   "devDependencies": {
     "electron": "33.4.11",
-    "electron-builder": "25.1.8"
+    "electron-builder": "25.1.8",
+    "playwright": "1.65.2"
   },
   "build": {
     "appId": "com.monucore.monushop",

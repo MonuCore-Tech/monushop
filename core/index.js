@@ -22,6 +22,7 @@ const api = {
     finishTools: require('./tools/finish-tools'),
     layout: require('./tools/layout'),
     art: require('./tools/art'),
+    textBlocks: require('./tools/text-blocks'),
   },
   cut: {
     prep: require('./cut/prep'),

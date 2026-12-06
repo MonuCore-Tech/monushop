@@ -6,3 +6,4 @@ out/
 .env
 .env.*
 test-output/
+test/app/shots/

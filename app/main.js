@@ -10,6 +10,7 @@ const os = require('os');
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, safeStorage } = require('electron');
 const mixfont = require('./mixfont');
 const onlineArt = require('./online-art');
+const graniteLib = require('./granite-lib');
 
 // ---------- updates (GitHub Releases of MonuCore-Tech/monushop) ----------
 // Nothing is downloaded or installed without the user saying yes.
@@ -65,6 +66,9 @@ let win = null;
 let allowClose = false;
 let recent = [];
 
+// A separate user folder (settings, downloads) for a test run: MONUSHOP_USER_DATA=<folder>
+if (process.env.MONUSHOP_USER_DATA) app.setPath('userData', process.env.MONUSHOP_USER_DATA);
+
 if (SMOKE) {
   app.disableHardwareAcceleration();
   // keep the smoke run away from the user's real settings
@@ -118,6 +122,15 @@ function buildMenu() {
         item('Duplicate', 'duplicate'),
         item('Group', 'group', 'CmdOrCtrl+G'),
         item('Ungroup', 'ungroup', 'CmdOrCtrl+U'),
+      ],
+    },
+    {
+      label: 'Insert',
+      submenu: [
+        item('Art Library...', 'artLibrary', 'CmdOrCtrl+Shift+A'),
+        { label: 'Text Blocks', submenu: ['Single Line', 'Name Block', 'Single Block', 'Double Block', 'Date'].map((b) => ({ label: b, click: () => send('textBlock', b) })) },
+        item('Vases', 'vases'),
+        item('Die Panel...', 'diePanel'),
       ],
     },
     {
@@ -182,6 +195,28 @@ const artCache = () => path.join(app.getPath('userData'), 'online-art');
 ipcMain.handle('art:catalog', () => onlineArt.catalog(artCache()));
 ipcMain.handle('art:thumb', (e, item) => onlineArt.thumb(artCache(), item));
 ipcMain.handle('art:get', (e, folder, item) => onlineArt.getDesign(folder, item));
+// granite fills (free online library): the list, one granite, or all of them, into <user folder>/granites
+const graniteDir = () => path.join(app.getPath('userData'), 'granites');
+let graniteIdx = null;
+const graniteIndex = async (fresh) => {
+  if (!graniteIdx || fresh) graniteIdx = await graniteLib.readIndex(graniteDir(), graniteLib.indexUrl(core.settings.load(settingsFile())));
+  return graniteIdx;
+};
+const graniteProgress = (p) => { if (win && !win.isDestroyed()) win.webContents.send('granites:progress', p); };
+ipcMain.handle('granites:index', async () => {
+  const idx = await graniteIndex(true);
+  return { dir: graniteDir(), fromCache: !!idx.fromCache, error: idx.error || null, items: idx.items.map((it) => ({ id: it.id, name: it.name, tileInches: it.tileInches, downloaded: graniteLib.isDownloaded(graniteDir(), it), bytes: graniteLib.filesOf(it).reduce((a, f) => a + (f.bytes || 0), 0) })) };
+});
+ipcMain.handle('granites:get', async (e, id) => {
+  const idx = await graniteIndex(false);
+  const it = idx.items.find((x) => x.id === id);
+  if (!it) throw new Error(`No granite "${id}" in the online list.`);
+  return graniteLib.getGranite(graniteDir(), idx, it, (done, total) => graniteProgress({ name: it.name, done, total, files: true }));
+});
+ipcMain.handle('granites:getAll', async () => {
+  const idx = await graniteIndex(false);
+  return graniteLib.getAll(graniteDir(), idx, (p) => graniteProgress({ ...p, failed: p.failed.length, lastError: p.failed[p.failed.length - 1] || null }));
+});
 ipcMain.on('app:close', () => {
   allowClose = true;
   if (pendingInstall && autoUpdater) { setImmediate(() => autoUpdater.quitAndInstall(false, true)); return; }

@@ -221,7 +221,7 @@
       MS.ui.prompt('Add lettering', 'Type the lettering (it can be retyped later in Lettering):', 'SMITH').then((txt) => {
         if (!txt) return;
         MS.run('Text', () => {
-          const t = core.tools.lettering.addText(MS.doc, { text: txt, font: MS.font, capHeight: MS.capHeight, x, y, layer: MS.doc.activeLayer });
+          const t = core.tools.lettering.addTrueText(MS.doc, { text: txt, font: MS.font, capHeight: MS.capHeight, x, y, layer: MS.doc.activeLayer });
           MS.select([t.id]);
           MS.status(`Lettering "${txt}" placed, ${MS.fmt(MS.capHeight)} in capitals.`);
         });
