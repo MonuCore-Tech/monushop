@@ -90,12 +90,12 @@
         "releaseType": "release"
       }
     ],
-    "copyright": "Copyright (c) 2026 Nick Kurz. MIT License."
+    "copyright": "Copyright (c) 2026 Nick Kurz. Apache License 2.0."
   },
   "author": {
     "name": "MonuCore-Tech"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/MonuCore-Tech/monushop"
