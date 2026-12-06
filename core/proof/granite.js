@@ -2,11 +2,16 @@
 // Granite library. A folder holds one subfolder per granite; each has granite.json, e.g.
 //   {"name":"Georgia Gray","tileInches":12,"finishes":{"polish":"polish.jpg","frost":"frost.jpg","rough":"rough.jpg","starburst":"starburst.jpg"}}
 // Each finish image is one seamless tile showing tileInches x tileInches of real stone.
+// Optional pitching strips for rock-pitch faces (true length and height in inches):
+//   "pitching":{"h":{"file":"pitch-h.jpg","inches":[24,3]},"v":{"file":"pitch-v.jpg","inches":[3,24]}}
+// h runs along the top edge of a base; v runs down a pitched side. They load as the pitchH / pitchV slots.
 const fs = require('fs');
 const path = require('path');
 const F = require('../finish');
 
-const SLOTS = ['polish', 'frost', 'rough', 'starburst'];
+const SLOTS = ['polish', 'frost', 'rough', 'starburst', 'pitchH', 'pitchV'];
+const PITCH = { h: 'pitchH', v: 'pitchV' };
+const canonSlot = (k) => SLOTS.find((s) => s.toLowerCase() === String(k).toLowerCase()) || String(k).toLowerCase();
 const IMAGE_EXT = /\.(jpe?g|png)$/i;
 
 /**
@@ -31,6 +36,9 @@ function validateGranite(g) {
   const fin = g.finishes || {};
   for (const slot of ['polish', 'frost', 'rough']) {
     if (!fin[slot]) problems.push(`Missing ${slot} image.`);
+  }
+  for (const slot of Object.values(PITCH)) {
+    if (fin[slot] && !(g.pitch && g.pitch[slot] && g.pitch[slot].w > 0 && g.pitch[slot].h > 0)) problems.push(`${slot} strip needs its true size in inches (pitching ${slot === 'pitchH' ? 'h' : 'v'} inches: [length, height]).`);
   }
   for (const [slot, file] of Object.entries(fin)) {
     if (!SLOTS.includes(slot)) problems.push(`Unknown finish slot "${slot}".`);
@@ -61,9 +69,17 @@ function loadGraniteLibrary(folder) {
     try { spec = JSON.parse(fs.readFileSync(jf, 'utf8')); } catch (e) { errors.push(`${ent.name}: granite.json is not valid JSON (${e.message})`); continue; }
     const finishes = {};
     for (const [slot, file] of Object.entries(spec.finishes || {})) {
-      if (file) finishes[String(slot).toLowerCase()] = path.resolve(dir, String(file));
+      if (file) finishes[canonSlot(slot)] = path.resolve(dir, String(file));
     }
-    const g = { id: ent.name, name: spec.name || ent.name, tileInches: Number(spec.tileInches), finishes, folder: dir };
+    const pitch = {};
+    for (const [k, slot] of Object.entries(PITCH)) {
+      const ps = spec.pitching && spec.pitching[k];
+      if (!ps || !ps.file) continue;
+      finishes[slot] = path.resolve(dir, String(ps.file));
+      const [w, h] = Array.isArray(ps.inches) ? ps.inches.map(Number) : [NaN, NaN];
+      pitch[slot] = { w, h };
+    }
+    const g = { id: ent.name, name: spec.name || ent.name, tileInches: Number(spec.tileInches), finishes, pitch, folder: dir };
     const problems = validateGranite(g);
     if (problems.length) {
       errors.push(...problems.map((p) => `${ent.name}: ${p}`));
@@ -84,4 +100,23 @@ function graniteImage(granite, finishName) {
   return slot ? granite.finishes[slot] || null : null;
 }
 
-module.exports = { SLOTS, finishSlot, validateGranite, loadGraniteLibrary, graniteImage };
+/**
+ * Pitch strips for a rock-pitch face with box b: a wide face gets the long strip along its top edge, a tall face
+ * gets the tall strip down each side. Strips repeat along the edge at their true size (never stretched) and
+ * ignore the piece's grain angle. Returns [{ slot, tile, tw, th, ox, oy, repeat }] (empty: no strips).
+ */
+function pitchStrips(granite, b) {
+  if (!granite || !granite.finishes || !b) return [];
+  const sz = granite.pitch || {};
+  const H = granite.finishes.pitchH && sz.pitchH, V = granite.finishes.pitchV && sz.pitchV;
+  const wide = b.w >= b.h;
+  if ((wide && H) || (!V && H)) return [{ slot: 'pitchH', tile: granite.finishes.pitchH, tw: H.w, th: H.h, ox: b.x0, oy: b.y1, repeat: 'x' }];
+  if (V) {
+    const out = [{ slot: 'pitchV', tile: granite.finishes.pitchV, tw: V.w, th: V.h, ox: b.x0, oy: b.y1, repeat: 'y' }];
+    if (b.w > V.w) out.push({ slot: 'pitchV', tile: granite.finishes.pitchV, tw: V.w, th: V.h, ox: b.x1 - V.w, oy: b.y1, repeat: 'y' });
+    return out;
+  }
+  return [];
+}
+
+module.exports = { pitchStrips, SLOTS, finishSlot, validateGranite, loadGraniteLibrary, graniteImage };

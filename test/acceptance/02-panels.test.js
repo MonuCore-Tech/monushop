@@ -9,15 +9,19 @@ function panelOn(shape, extra = {}) {
   const d = new Doc();
   const s = smithStandIn(d, 0.75);
   const res = P.buildPanel(d, [s.id], { style: 'Single Line', shape, ...extra });
-  const parts = d.members(res.groupId).filter((o) => o.part && o.part.startsWith('panel-'));
+  const parts = P.panelParts(d, res.panelId).filter((o) => o.part && o.part.startsWith('panel-'));
   const b = G.unionBox(parts.map((o) => G.bbox(o.path)));
   return { d, res, b, parts };
 }
 const TOL = 0.0015; // spec give 3 decimals
 
-test('P-1 Panels: Single Line rectangle on 1.5 in SMITH = 7.99 x 2.43 (black ring 0.09, frost-free inside 2.25 tall)', () => {
-  const { b, parts } = panelOn('Rectangle');
+test('P-1 Panels: Single Line rectangle on 1.5 in SMITH = 7.99 x 2.43 (black ring 0.09 around a 7.81 x 2.25 frost face)', () => {
+  const { b, parts: all } = panelOn('Rectangle');
   near(b.w, 7.99, TOL, 'width'); near(b.h, 2.43, TOL, 'height');
+  // Filled Panel is on by default (gap 19): a frost face behind the hard line
+  const fill = all.filter((o) => o.part === 'panel-fill');
+  assert.equal(fill.length, 1); assert.equal(fill[0].finish, 'Frost'); near(G.area(fill[0].path), 7.81 * 2.25, 0.0005, 'frost face');
+  const parts = all.filter((o) => o.part !== 'panel-fill');
   assert.equal(parts.length, 1); assert.equal(parts[0].finish, 'Black'); assert.equal(parts[0].part, 'panel-hardline');
   // a true ring: the inside (7.81 x 2.25) is a hole
   near(G.area(parts[0].path), 7.99 * 2.43 - 7.81 * 2.25, 0.0005, 'ring area');
@@ -42,7 +46,7 @@ test('P-9 Panels: open-bottom oval = 11.225 wide running to the die bottom, no b
   core.tools.shapeBuilder.buildStone(d, { style: 'Serp Top', dieLength: 36, dieHeight: 20 });
   const s = smithStandIn(d, 9.783); // SMITH where it sat in the field test (panel Y 9.783)
   const res = P.buildPanel(d, [s.id], { style: 'Single Line', shape: 'Oval', openBottom: true });
-  const ring = d.members(res.groupId).find((o) => o.part === 'panel-hardline');
+  const ring = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
   const b = G.bbox(ring.path);
   near(b.w, 11.225, TOL, 'width (same as the closed oval)');
   near(b.y0, 0, 1e-6, 'runs to the die bottom');
@@ -75,17 +79,17 @@ test('P-11 Panels: ReCreate off builds on any closed shape and rebuilds on it; s
   P.buildPanel(d, [sh.id], { recreate: false, style: 'Double Line' });
   const res = P.buildPanel(d, [sh.id], { recreate: false, style: 'Single Line' });
   assert.equal(d.get(sh.id).part, 'panel-guide', 'the chosen shape stays as the guide');
-  const ring = d.members(res.groupId).find((o) => o.part === 'panel-hardline');
+  const ring = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
   near(G.bbox(ring.path).w, 8.18, 0.001, 'ring grown 0.09 outside the shape');
-  assert.equal(d.members(res.groupId).filter((o) => o.part === 'panel-hardline-outer').length, 0, 'old Double Line pieces replaced');
+  assert.equal(P.panelParts(d, res.panelId).filter((o) => o.part === 'panel-hardline-outer').length, 0, 'old Double Line pieces replaced');
   const s = smithStandIn(d, 0.75);
   const wf = P.buildPanel(d, [s.id], { style: 'Single Line with Frost', filled: true });
-  const parts = d.members(wf.groupId).map((o) => o.part);
+  const parts = P.panelParts(d, wf.panelId).map((o) => o.part);
   assert.deepEqual(parts.filter(Boolean).sort(), ['panel-fill', 'panel-frostline', 'panel-hardline']);
   near(wf.width, 7.99 + 0.25, 1e-6, 'Single Line with Frost adds a 0.125 frost band (8.24, spec)');
   const fw = P.buildPanel(d, [s.id], { style: 'Single Line', fixedWidth: 12, toInside: false });
-  near(G.bbox(d.members(fw.groupId).find((o) => o.part === 'panel-hardline').path).w, 12.18, 1e-6, 'fixed width');
+  near(G.bbox(P.panelParts(d, fw.panelId).find((o) => o.part === 'panel-hardline').path).w, 12.18, 1e-6, 'fixed width');
   const sc = P.buildPanel(d, [s.id], { style: 'Double Line', scallop: true });
-  const inner = d.members(sc.groupId).find((o) => o.part === 'panel-hardline');
+  const inner = P.panelParts(d, sc.panelId).find((o) => o.part === 'panel-hardline');
   assert.ok(inner.path.some((sp) => sp.segs.some((g) => g.t === 'C')), 'scalloped corners');
 });

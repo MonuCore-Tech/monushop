@@ -254,6 +254,17 @@ function clipOp2(type, a, b) {
   const nb = clipOp(ClipperLib.ClipType.ctUnion, b, [], EO);
   return clipOp(type, na, nb, ClipperLib.PolyFillType.pftNonZero);
 }
+// Union of many shapes in one pass (each read even-odd on its own first)
+function unionMany(paths) {
+  const list = paths.filter((p) => p && p.length);
+  if (!list.length) return [];
+  if (list.length === 1) return clipOp(ClipperLib.ClipType.ctUnion, list[0], [], EO);
+  const c = new ClipperLib.Clipper();
+  for (const p of list) c.AddPaths(toClip(closedPolys(clipOp(ClipperLib.ClipType.ctUnion, p, [], EO))), ClipperLib.PolyType.ptSubject, true);
+  const solution = new ClipperLib.Paths();
+  c.Execute(ClipperLib.ClipType.ctUnion, solution, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  return polysToPath(fromClip(solution));
+}
 function difference(a, b) { return clipOp2(ClipperLib.ClipType.ctDifference, a, b); }
 function intersection(a, b) { return clipOp2(ClipperLib.ClipType.ctIntersection, a, b); }
 function xor(a, b) { return clipOp2(ClipperLib.ClipType.ctXor, a, b); }
@@ -340,6 +351,99 @@ function toSvgD(path, flipY = true, digits = 4) {
 
 function isClosed(path) { return path.length > 0 && path.every((sp) => sp.closed); }
 
+// ---------- what is inside what ----------
+function distToSegment(x, y, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  let t = l2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
+}
+function distToPolyline(x, y, poly) {
+  const pts = poly.closed ? [...poly.pts, poly.pts[0]] : poly.pts;
+  if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]);
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) best = Math.min(best, distToSegment(x, y, pts[i - 1], pts[i]));
+  return best;
+}
+// Same outline within tol (direction and start point may differ)
+function samePath(a, b, tol = 0.001) {
+  const fa = flatten(a, 0.002), fb = flatten(b, 0.002);
+  if (fa.length !== fb.length) return false;
+  const ba = bbox(a), bb = bbox(b);
+  if (!ba || !bb) return false;
+  if (Math.abs(ba.x0 - bb.x0) > tol || Math.abs(ba.y0 - bb.y0) > tol || Math.abs(ba.x1 - bb.x1) > tol || Math.abs(ba.y1 - bb.y1) > tol) return false;
+  const near = (pts, polys) => pts.every(([x, y]) => polys.some((p) => distToPolyline(x, y, p) <= tol));
+  return fa.every((p) => near(p.pts, fb)) && fb.every((p) => near(p.pts, fa));
+}
+
+// For closed subpaths: depth (how many of the others hold it) and parent (index of the smallest one that holds it).
+// "Holds" is decided by real outline (most of its points inside the other), never by bounding box.
+function nest(subs) {
+  const polys = subs.map((sp) => { const f = flatten([sp], 0.002)[0]; return f && f.pts.length >= 3 ? f.pts : null; });
+  const areas = polys.map((p) => (p ? Math.abs(polyArea(p)) : 0));
+  const boxes = polys.map((p) => (p ? bbox(polygon(p)) : null));
+  const holds = (j, i) => {
+    if (!polys[i] || !polys[j] || areas[j] <= areas[i] * (1 + 1e-9) + 1e-12) return false;
+    const bi = boxes[i], bj = boxes[j];
+    if (bi.x0 < bj.x0 - 1e-6 || bi.x1 > bj.x1 + 1e-6 || bi.y0 < bj.y0 - 1e-6 || bi.y1 > bj.y1 + 1e-6) return false;
+    const pts = polys[i];
+    const n = Math.min(9, pts.length);
+    let inside = 0;
+    for (let k = 0; k < n; k++) if (pointInPoly(pts[Math.floor((k * pts.length) / n)], polys[j])) inside++;
+    return inside * 2 > n;
+  };
+  return subs.map((_, i) => {
+    let depth = 0, parent = -1;
+    for (let j = 0; j < subs.length; j++) {
+      if (j === i || !holds(j, i)) continue;
+      depth++;
+      if (parent < 0 || areas[j] < areas[parent]) parent = j;
+    }
+    return { depth, parent, area: areas[i] };
+  });
+}
+
+// Split a shape into its separate pieces: each outer outline with its own holes (islands in holes are pieces too)
+function components(path) {
+  const closed = path.filter((sp) => sp.closed);
+  const info = nest(closed);
+  const out = [];
+  const byOuter = new Map();
+  closed.forEach((sp, i) => { if (info[i].depth % 2 === 0) { const c = [sp]; byOuter.set(i, c); out.push(c); } });
+  closed.forEach((sp, i) => { if (info[i].depth % 2 === 1 && byOuter.has(info[i].parent)) byOuter.get(info[i].parent).push(sp); });
+  return out;
+}
+
+// A point that lies inside the filled shape (even-odd), or null
+function interiorPoint(path) {
+  for (const p of flatten(path, 0.002)) {
+    if (!p.closed || p.pts.length < 3) continue;
+    const pts = p.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1e-4) continue;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+      for (const e of [2e-4, -2e-4, 2e-3, -2e-3]) if (pointInPath(path, mx + nx * e, my + ny * e)) return [mx + nx * e, my + ny * e];
+    }
+  }
+  return null;
+}
+
+// Drop hairline slivers left by shape math: subpaths whose average width (area / half the perimeter) is under minWidth
+function dropSlivers(path, minWidth = 0.0005) {
+  return path.filter((sp) => {
+    if (!sp.closed) return true;
+    const f = flatten([sp])[0];
+    if (!f || f.pts.length < 3) return false;
+    const a = Math.abs(polyArea(f.pts));
+    let per = 0;
+    for (let i = 0; i < f.pts.length; i++) { const p = f.pts[i], q = f.pts[(i + 1) % f.pts.length]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); }
+    return per > 0 && (2 * a) / per >= minWidth;
+  });
+}
+
 function nodes(path) {
   // every on-curve node with its subpath/seg index (node editing)
   const out = [];
@@ -375,6 +479,7 @@ module.exports = {
   K, CLIP_SCALE, FLAT_TOL, M, L, C, sub, rect, ellipse, polygon, polyline, clone,
   mapPt, mulMat, transform, translate, scaleAbout, mirrorX, reverseSub,
   bez, bbox, unionBox, flatten, polysToPath, polyArea, area, pointInPoly, pointInPath, pathLength,
-  union, unionAll, difference, intersection, xor, offset, strokeToShape, ring,
+  union, unionAll, unionMany, difference, intersection, xor, offset, strokeToShape, ring,
   topAt, sideAt, toSvgD, isClosed, nodes, moveNode,
+  distToSegment, distToPolyline, samePath, nest, components, interiorPoint, dropSlivers,
 };

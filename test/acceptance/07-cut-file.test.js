@@ -14,7 +14,9 @@ function stencil() {
   const job = core.job.runFullJob({ designFile: path.join(FIX, 'standin-dogwood.svg'), outDir: tmpDir('cut') });
   assert.deepEqual(job.errors, [], 'full job ran');
   const d = job.doc;
-  d.setPage(d.pages.findIndex((p) => p.name.startsWith('PLOT')));
+  const pi = d.pages.findIndex((p) => prep.isPlotPage(p));
+  assert.ok(pi > 0, 'the job made a plot page');
+  d.setPage(pi);
   const paths = H.collectCutPaths(d);
   const prof = core.cut.profiles.getProfile('usb-roll-cutter');
   const out = H.writeHpgl(paths, prof);
@@ -65,10 +67,13 @@ test('K-4 Cut file: text converted (no live text reaches the cutter)', () => {
   assert.ok(design.length >= 3, 'the design page keeps live, retypeable lettering');
   const chk = prep.cutCheck(d);
   assert.equal(chk.liveText, 0); assert.equal(chk.pass, true, chk.report);
-  // letter outlines with a band come through as letters + band
-  const outlined = design.find((o) => o.outline > 0);
-  const lettersOnPlot = d.objects.filter((o) => (o.name || '').includes(outlined.text));
-  assert.equal(lettersOnPlot.length, 2, 'letters and their outline band');
+  // letters with an outline band: one Black band with letter-shaped holes plus the Frost letters, and the letter
+  // edges cut once (not once for the letters and again for the band's inside edge)
+  const outlined = new Set(design.filter((o) => o.outline > 0).map((o) => o.id));
+  const fromIt = d.objects.filter((o) => outlined.has(o.sourceId));
+  assert.ok(fromIt.some((o) => o.finish === 'Black') && fromIt.some((o) => o.finish === 'Frost'), 'letters and their outline band');
+  const doubled = prep.doubledLength(H.collectCutPaths(d));
+  assert.ok(doubled < 0.05, `no line cut twice (${doubled.toFixed(3)} in)`);
 });
 
 test('K-5 Cut file: the .plt parsed back and drawn matches the drawing within 0.005 in', () => {
@@ -85,15 +90,14 @@ test('K-5 Cut file: the .plt parsed back and drawn matches the drawing within 0.
   });
   assert.ok(worst <= 0.005, `worst point error ${worst}`);
   // the true curves (not just their points): sample the serp top and find the cut within 0.005
-  const die = stencil().d.objects.find((o) => o.part === 'stone-die');
-  const k = out.order.findIndex((i) => paths[i].id === die.id);
-  const run = parsed[k].map(([u, v]) => [u + out.origin[0], v + out.origin[1]]);
+  const die = stencil().d.pages[0].objects.find((o) => o.part === 'stone-die');
+  const runs = parsed.map((r) => r.map(([u, v]) => [u + out.origin[0], v + out.origin[1]]));
   const seg = die.path[0].segs.find((s) => s.t === 'C');
   const prev = die.path[0].segs[die.path[0].segs.indexOf(seg) - 1];
   for (let t = 0; t <= 1; t += 0.05) {
     const x = G.bez(prev.x, seg.x1, seg.x2, seg.x, t), y = G.bez(prev.y, seg.y1, seg.y2, seg.y, t);
     let best = Infinity;
-    for (let i = 1; i < run.length; i++) best = Math.min(best, distSeg(x, y, run[i - 1], run[i]));
+    for (const run of runs) for (let i = 1; i < run.length; i++) best = Math.min(best, distSeg(x, y, run[i - 1], run[i]));
     assert.ok(best <= 0.005, `serp curve point ${t.toFixed(2)} off by ${best}`);
   }
 });

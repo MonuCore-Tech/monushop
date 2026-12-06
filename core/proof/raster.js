@@ -5,7 +5,7 @@ const fs = require('fs');
 const jpeg = require('jpeg-js');
 const G = require('../geom');
 const F = require('../finish');
-const { drawItems, frame } = require('./render-svg');
+const { drawItems, frame, tileUV } = require('./render-svg');
 
 function rgbOf(hex) {
   const c = F.parseColor(hex || '#000000') || { r: 0, g: 0, b: 0 };
@@ -127,6 +127,7 @@ function rasterize(doc, opts = {}) {
         if (!n) continue;
         const px = c.x0 + xx, py = c.y0 + yy;
         const col = colorAt(px, py);
+        if (!col) continue;
         blend(py * W + px, col[0], col[1], col[2], (n / c.max) * opacity);
       }
     }
@@ -149,16 +150,15 @@ function rasterize(doc, opts = {}) {
     let colorAt = null;
     if (it.tile) {
       const pic = loadPicture(it.tile, pics, warn);
-      const tile = opts.granite.tileInches;
       if (pic) {
+        const uv = tileUV({ tw: opts.granite.tileInches, th: opts.granite.tileInches, ...it });
         colorAt = (px, py) => {
-          const x = fr.x0 + (px + 0.5) / sx, y = fr.y1 - (py + 0.5) / sy;
-          let u = (x / tile) % 1; if (u < 0) u += 1;
-          let v = (-y / tile) % 1; if (v < 0) v += 1;
-          const k = 4 * (Math.min(pic.height - 1, (v * pic.height) | 0) * pic.width + Math.min(pic.width - 1, (u * pic.width) | 0));
+          const q = uv(fr.x0 + (px + 0.5) / sx, fr.y1 - (py + 0.5) / sy);
+          if (!q) return null; // outside a pitch strip
+          const k = 4 * (Math.min(pic.height - 1, (q[1] * pic.height) | 0) * pic.width + Math.min(pic.width - 1, (q[0] * pic.width) | 0));
           return [pic.data[k], pic.data[k + 1], pic.data[k + 2]];
         };
-      }
+      } else if (it.repeat) continue; // a strip with no picture: the face under it is already drawn
     }
     if (!colorAt && it.fill) { const c = rgbOf(it.fill); colorAt = () => c; }
     if (colorAt) paint(it.path, colorAt, it.opacity);

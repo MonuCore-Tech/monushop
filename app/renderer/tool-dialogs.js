@@ -31,10 +31,11 @@
   // ===================== Stone Builder =====================
   reg('shapeBuilder', () => {
     const doc = MS.doc;
-    const target = T.shapeBuilder.targetStone(doc, MS.sel);
-    const pickedStone = MS.sel.some((id) => { const o = doc.get(id); return o && o.stoneId != null && /^(stone-|shade-|panel-connector)/.test(o.part || ''); });
-    let r = (pickedStone && target && T.shapeBuilder.recipeOf(doc, target)) || { ...S.DEFAULT_RECIPE, ...(MS.settings.shapeBuilder || {}) };
-    r = { ...r };
+    // what OK does: replace the picked stone, build the first one, or (stones drawn, none picked) ask first
+    const open = T.shapeBuilder.openState(doc, MS.sel, MS.settings.shapeBuilder || {});
+    const target = open.stoneId;
+    const pickedStone = open.mode === 'replace';
+    let r = { ...open.recipe };
     const f = {};
     const styleRadios = S.STYLES.map((s) => {
       const rb = el('input', { type: 'radio', name: 'sb-style', value: s, checked: r.style === s });
@@ -55,6 +56,15 @@
     f.includeBase = check(r.includeBase);
     f.addVases = check(r.addVases);
     f.applyFills = check(r.applyFills !== false);
+    // base lengths go in 6 in steps: Up / Down on Base length steps 6 in
+    f.baseLength.title = 'Up / Down arrows step 6 in (the shop\'s base lengths)';
+    f.baseLength.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const v = f.baseLength.get(); const st = S.BASE_STEP;
+      const nv = e.key === 'ArrowUp' ? Math.floor((Number.isFinite(v) ? v : 0) / st + 1e-9) * st + st : Math.max(st, Math.ceil((Number.isFinite(v) ? v : 0) / st - 1e-9) * st - st);
+      f.baseLength.set(nv); update();
+    });
     const summary = el('div', { class: 'msgline' });
 
     function read() {
@@ -77,7 +87,8 @@
       try { prob = S.problem(rec); } catch (e) { prob = e.message; }
       if (prob) { summary.textContent = prob; summary.classList.add('err'); MS.canvas.preview = null; MS.canvas.drawOverlay(); return null; }
       summary.classList.remove('err');
-      summary.textContent = S.summary(rec);
+      const sug = S.suggestBaseLength(rec);
+      summary.textContent = S.summary(rec) + (rec.includeBase !== false && sug > rec.baseLength ? ` The vases are crowded: a ${MS.fmt(sug)} in base gives them room.` : '');
       try {
         const geo = S.buildStoneGeometry(rec);
         let dx = 0;
@@ -114,7 +125,7 @@
         ['Vase length', f.vaseLength, 'Vase height', f.vaseHeight],
         ['Apply fills', f.applyFills, null, null],
       ])),
-      el('div', { class: 'note' }, target && pickedStone ? `Editing stone ${target}. OK replaces it; "Add as new stone" keeps it and builds another.` : target ? `OK replaces the newest stone (stone ${target}).` : 'OK builds the first stone (die bottom at 0, centred).'),
+      el('div', { class: 'note' }, target && pickedStone ? `Editing stone ${target}${r.handEdited ? ' (resized by hand: the measured die size is shown)' : ''}. OK replaces it; "Add as new stone" keeps it and builds another.` : target ? `No stone is picked: OK will ask whether to replace stone ${target} or add a new stone.` : 'OK builds the first stone (die bottom at 0, centred).'),
       summary);
     body.addEventListener('input', () => update());
     body.addEventListener('change', () => update());
@@ -133,7 +144,14 @@
         { label: 'Save Settings', title: 'Remember these numbers, style, shoulders and checkboxes for next time', close: false, onClick: (d) => { const rec = read(); MS.settings.shapeBuilder = rec; MS.saveSettings(); d.msg('Settings saved.'); } },
         { label: 'Cancel', title: 'Close without changing anything' },
         { label: 'Add as new stone', title: 'Keep the stones already drawn and build another one 6 in to the right', onClick: () => build('new') },
-        { label: 'OK', primary: true, onClick: () => build('replace') },
+        { label: 'OK', primary: true, onClick: () => {
+          if (open.mode !== 'ask') { build(open.mode === 'new' ? 'new' : 'replace'); return; }
+          // stones are drawn but none is picked: never write over one without asking
+          if (!update()) throw new Error(summary.textContent);
+          modal({ title: 'Stone Builder', name: 'sbAsk', body: el('div', { class: 'note' }, `No stone is picked. Replace stone ${target} with these settings, or add a new stone?`),
+            buttons: [{ label: 'Cancel' }, { label: 'Add new stone', onClick: () => { build('new'); dlg.close && dlg.close(); } }, { label: `Replace stone ${target}`, primary: true, onClick: () => { build('replace'); dlg.close && dlg.close(); } }] });
+          return false;
+        } },
       ],
       onClose: () => { MS.canvas.preview = null; MS.canvas.drawOverlay(); },
     });
@@ -150,10 +168,12 @@
       style: select(P.STYLES, D.style), shape: select(core.panelShapes.PANEL_SHAPES, D.shape),
       offset: num(D.offset), hardLine: num(D.hardLine), frostLine: num(D.frostLine), barLine: num(D.barLine),
       radius: num(D.radius), scallop: check(D.scallop), textSpacing: num(D.textSpacing),
+      rounded: check(D.rounded, { title: 'Rounded (outward) corners on a Rectangle panel' }), roundRadius: num(D.roundRadius != null ? D.roundRadius : (pr.roundRadius || 1)),
       panelSpacing: el('input', { type: 'text', class: 'num', value: D.panelSpacing === 'auto' ? 'auto' : MS.fmt(D.panelSpacing, 4), title: '"auto" = the text spacing' }),
       endSpacing: el('input', { type: 'text', class: 'num', value: D.endSpacing === 'auto' ? 'auto' : MS.fmt(D.endSpacing, 4), title: '"auto" = the letter height' }),
       fixedWidth: num(D.fixedWidth, { title: '0 = off' }), toInside: check(D.toInside),
       filled: check(D.filled), recreate: check(D.recreate !== false), openBottom: check(D.openBottom),
+      groupText: check(D.groupText, { title: 'Off: the lettering stays its own object (pick, nudge and space lines on their own). On: panel and lettering move as one group.' }),
       lineGap: num(pr.spaceVertical), sideGap: num(pr.spaceHorizontal),
     };
     const auto = (inp) => { const t = inp.value.trim().toLowerCase(); if (!t || t === 'auto') return 'auto'; const v = MS.parseIn(t); if (!Number.isFinite(v)) throw new Error('Spacing must be a number or "auto".'); return v; };
@@ -162,7 +182,7 @@
       style: f.style.value, shape: f.shape.value, offset: need(f.offset, 'Offset'), hardLine: need(f.hardLine, 'Hard line'),
       frostLine: need(f.frostLine, 'Frost line'), barLine: need(f.barLine, 'Bar line'), radius: need(f.radius, 'Scallop radius'),
       scallop: f.scallop.checked, textSpacing: need(f.textSpacing, 'Text spacing'), panelSpacing: auto(f.panelSpacing), endSpacing: auto(f.endSpacing),
-      fixedWidth: need(f.fixedWidth, 'Fixed width'), toInside: f.toInside.checked, filled: f.filled.checked, recreate: f.recreate.checked, openBottom: f.openBottom.checked,
+      fixedWidth: need(f.fixedWidth, 'Fixed width'), toInside: f.toInside.checked, filled: f.filled.checked, recreate: f.recreate.checked, openBottom: f.openBottom.checked, groupText: f.groupText.checked, rounded: f.rounded.checked, roundRadius: need(f.roundRadius, 'Corner radius'),
     });
     const body = el('div', {},
       grid([
@@ -171,14 +191,14 @@
         ['Scallop radius', f.radius, 'Scallop Corners', f.scallop],
         ['Text spacing', f.textSpacing, 'Panel spacing', f.panelSpacing], ['End spacing', f.endSpacing, null, null],
         ['Fixed width', f.fixedWidth, 'To Inside', f.toInside],
-        ['Filled Panel', f.filled, 'ReCreate Panel', f.recreate], ['Open Bottom', f.openBottom, null, null],
+        ['Filled Panel', f.filled, 'ReCreate Panel', f.recreate], ['Open Bottom', f.openBottom, 'Group panel and text', f.groupText], ['Rounded corners', f.rounded, 'Corner radius', f.roundRadius],
       ]),
       el('div', { class: 'note', style: 'margin-top:6px' }, 'Select the lettering (or a panel to rebuild it), then Build Panel.'),
       el('fieldset', {}, el('legend', {}, 'Spacing'), grid([['Line gap', f.lineGap, 'Side gap', f.sideGap]])));
     const dlg = modal({
       title: 'Panel Maker', name: 'panels', docker: true, body,
       buttons: [
-        { label: 'Build Panel', primary: true, close: false, onClick: (d) => { const o = read(); const res = T.panels.buildPanel(MS.doc, MS.sel, o); MS.select(res.ids); MS.settings.panels = o; d.msg(res.message); MS.status(res.message); } },
+        { label: 'Build Panel', primary: true, close: false, onClick: (d) => { const o = read(); const res = T.panels.buildPanel(MS.doc, MS.sel, o); MS.select(res.panels.flatMap((p) => p.selectIds)); MS.settings.panels = o; d.msg(res.message); MS.status(res.message); } },
         { label: 'Space Lines', title: 'Stack the selected lines top to bottom with the line gap', close: false, onClick: (d) => { const g = need(f.lineGap, 'Line gap'); const n = T.panels.spaceLines(MS.doc, MS.sel, g); const m = `Space Lines: ${n} line(s) stacked ${MS.fmt(g)} in apart.`; d.msg(m); MS.status(m); } },
         { label: 'Space Across', title: 'Line the selection up left to right with the side gap; the leftmost stays put', close: false, onClick: (d) => { const g = need(f.sideGap, 'Side gap'); const n = T.panels.spaceAcross(MS.doc, MS.sel, g); const m = `Space Across: ${n} piece(s), ${MS.fmt(g)} in gaps.`; d.msg(m); MS.status(m); } },
         { label: 'Close' },
@@ -198,6 +218,9 @@
     const outline = check(false);
     const width = num(MS.presets().outlineBand || L.OUTLINE_BAND);
     const font = select(fonts, MS.font);
+    const datesStep = MS.presets().datesSmaller != null ? MS.presets().datesSmaller : 0.25;
+    const smaller = check(datesStep > 0, { title: 'In a block of several lines, lines 2 on (the dates) are this much smaller than line 1 (the name)' });
+    const smallerBy = num(datesStep > 0 ? datesStep : 0.25);
     const edit = el('textarea', { rows: 2, style: 'width:100%', placeholder: 'Select a line of lettering to retype it' });
     const list = el('div', { class: 'qe-list' });
     let editId = null;
@@ -216,7 +239,8 @@
     }
     const body = el('div', {},
       el('fieldset', {}, el('legend', {}, 'Letter height (true capital height)'),
-        el('div', { class: 'row' }, 'Height', height, heights, 'Reference letter', ref)),
+        el('div', { class: 'row' }, 'Height', height, heights, 'Reference letter', ref),
+        el('div', { class: 'row' }, el('label', {}, smaller, ' Lines after the first smaller by'), smallerBy, 'in')),
       el('fieldset', {}, el('legend', {}, 'Letter style'),
         el('div', { class: 'row' }, style, el('label', {}, outline, ' Outline'), 'width', width)),
       el('fieldset', {}, el('legend', {}, 'Font'), font),
@@ -227,9 +251,9 @@
     dlg = modal({
       title: 'Lettering', name: 'monumentText', docker: true, body,
       buttons: [
-        { label: 'Apply height', primary: true, close: false, onClick: (d) => { const h = MS.parseIn(height.value); if (!(h > 0)) throw new Error('Type a letter height in inches.'); MS.capHeight = h; const ids = texts().map((t) => t.id); if (!ids.length) { d.msg(`New lettering will be ${MS.fmt(h)} in.`); return; } const r = L.setLetterHeight(MS.doc, ids, h, (ref.value || 'H').trim()[0] || 'H'); const m = `Letter height: ${r.count} line(s), "${ref.value || 'H'}" measures ${MS.fmt(r.measured)} in.`; d.msg(m); MS.status(m); } },
+        { label: 'Apply height', primary: true, close: false, onClick: (d) => { const h = MS.parseIn(height.value); if (!(h > 0)) throw new Error('Type a letter height in inches.'); MS.capHeight = h; const ids = texts().map((t) => t.id); if (!ids.length) { d.msg(`New lettering will be ${MS.fmt(h)} in.`); return; } const sb = smaller.checked ? smallerBy.get() : 0; const r = L.setLetterHeight(MS.doc, ids, h, (ref.value || 'H').trim()[0] || 'H', sb > 0 ? { smallerBelow: sb } : {}); const multi = texts().some((t) => String(t.text).includes('\n')); const m = `Letter height: ${r.count} line(s), "${ref.value || 'H'}" measures ${MS.fmt(r.measured)} in${sb > 0 && multi ? `; lines after the first ${MS.fmt(h - sb)} in` : ''}.`; d.msg(m); MS.status(m); } },
         { label: 'Apply style', close: false, onClick: (d) => { const w = outline.checked ? width.get() : 0; if (outline.checked && !(w > 0)) throw new Error('Type the outline width.'); const n = L.setLetterStyle(MS.doc, MS.sel, style.value, w); const m = `Letter style ${style.selectedOptions[0].textContent}${w ? ` with ${MS.fmt(w)} in outline` : ''} on ${n} piece(s).`; d.msg(m); MS.status(m); } },
-        { label: 'Apply font', close: false, onClick: (d) => { MS.font = font.value; const ts = texts(); if (!ts.length) { d.msg(`New lettering will use ${font.value}.`); return; } MS.doc.transaction('Font', () => { for (const t of ts) t.font = font.value; L.refreshEngaged(MS.doc, ts.map((t) => t.id)); }); d.msg(`Font ${font.value} on ${ts.length} line(s). Re-apply the height so the capitals measure true.`); } },
+        { label: 'Apply font', close: false, onClick: (d) => { MS.font = font.value; MS.rememberFont && MS.rememberFont(font.value); const ts = texts(); if (!ts.length) { d.msg(`New lettering will use ${font.value}.`); return; } MS.doc.transaction('Font', () => { for (const t of ts) t.font = font.value; L.refreshEngaged(MS.doc, ts.map((t) => t.id)); }); d.msg(`Font ${font.value} on ${ts.length} line(s). Re-apply the height so the capitals measure true.`); } },
         { label: 'Close' },
       ],
     });
@@ -290,12 +314,21 @@
     const tabLocal = el('button', { class: 'primary', onclick: () => setMode('local') }, 'On this computer');
     const tabOnline = el('button', { onclick: () => setMode('online') }, 'Online (free MonuClip art)');
     const newOnly = el('label', { class: 'note hidden' }, el('input', { type: 'checkbox', onchange: () => find() }), ' only new art');
+    // browse by folder (subject) as well as by search words
+    const folderSel = el('select', { title: 'Show one folder (subject) of the collection', onchange: () => find() });
+    const fillFolders = (items) => {
+      const cur = folderSel.value;
+      folderSel.innerHTML = '';
+      folderSel.append(el('option', { value: '' }, `All folders (${items.length})`));
+      for (const f of core.library.folders(items)) folderSel.append(el('option', { value: f.name, selected: f.name === cur }, `${f.name} (${f.count})`));
+    };
     function downloadFolder() {
       const lib = MS.folders().library;
       if (lib && fs.existsSync(lib)) return lib;
       return path.join(MS.os.homedir(), 'MonuShop Assets', 'monuclip-svg');
     }
     async function setMode(m) {
+      if (mode !== m) folderSel.value = '';
       mode = m;
       tabLocal.className = m === 'local' ? 'primary' : '';
       tabOnline.className = m === 'online' ? 'primary' : '';
@@ -369,14 +402,17 @@
         if (!online) return;
         const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
         const onlyNew = newOnly.querySelector('input').checked;
-        results = online.items.filter((it) => (!onlyNew || newIds.has(it.id)) && words.every((w) => `${it.id} ${it.name} ${it.category} ${(it.tags || []).join(' ')}`.toLowerCase().includes(w)));
+        if (folderSel.dataset.mode !== 'online') { fillFolders(online.items); folderSel.dataset.mode = 'online'; }
+        results = core.library.inFolder(online.items, folderSel.value).filter((it) => (!onlyNew || newIds.has(it.id)) && words.every((w) => `${it.id} ${it.name} ${it.category} ${(it.tags || []).join(' ')}`.toLowerCase().includes(w)));
         pageNo = 1; show(); return;
       }
-      const index = libraryIndex(); results = core.library.search(index, q.value); pageNo = 1; show();
+      const index = libraryIndex();
+      if (folderSel.dataset.mode !== 'local') { fillFolders(index.items || []); folderSel.dataset.mode = 'local'; }
+      results = core.library.inFolder(core.library.search(index, q.value), folderSel.value); pageNo = 1; show();
     }
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
     const body = el('div', {},
-      el('div', { class: 'row' }, tabLocal, tabOnline, newOnly),
+      el('div', { class: 'row' }, tabLocal, tabOnline, folderSel, newOnly),
       el('div', { class: 'row' }, q, el('button', { class: 'primary', onclick: find }, 'Find'),
         el('button', { onclick: () => { pageNo--; show(); } }, 'Prev'), pager, el('button', { onclick: () => { pageNo++; show(); } }, 'Next')),
       el('div', { class: 'row' }, el('label', {}, setF, ' Set finishes (black = blast line, rest Frost)')),
@@ -404,7 +440,7 @@
   // ===================== Vases =====================
   reg('addVase', () => {
     const setF = check(true);
-    const stone = () => T.shapeBuilder.targetStone(MS.doc, MS.sel);
+    const stone = () => T.art.vaseStone(MS.doc, MS.sel); // the stone the selection sits on, else the newest
     const sid = stone();
     return modal({
       title: 'Vases', name: 'addVase',
@@ -476,7 +512,7 @@
   // ===================== Corner Bevel / Frosted Connector =====================
   reg('chamfer', () => {
     const CH = T.chamfer;
-    const D = { ...CH.CHAMFER_DEFAULT, ...(MS.presets().chamfer || {}) };
+    const D = CH.dialogValues(MS.doc, MS.sel, 'chamfer', MS.presets().chamfer || {}); // the stone's own chamfer, else the preset
     const f = { cutIn: num(D.cutIn), runTop: num(D.runTop), runSide: num(D.runSide), corners: select(['Both', 'Left', 'Right'], D.corners), light: select(['Left', 'Right'], D.light), seeThrough: num(D.seeThrough) };
     const read = () => { const r = { cutIn: f.cutIn.get(), runTop: f.runTop.get(), runSide: f.runSide.get(), corners: f.corners.value, light: f.light.value, seeThrough: f.seeThrough.get() }; for (const [k, v] of Object.entries(r)) if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${k} needs a number.`); return r; };
     return modal({
@@ -492,7 +528,7 @@
   });
   reg('connector', () => {
     const CH = T.chamfer;
-    const D = { ...CH.CONNECTOR_DEFAULT, ...(MS.presets().connector || {}) };
+    const D = CH.dialogValues(MS.doc, MS.sel, 'connector', MS.presets().connector || {}); // the stone's own connector, else the preset
     const inset = num(D.inset), depth = num(D.depth);
     const read = () => { const r = { inset: inset.get(), depth: depth.get() }; if (!(r.inset >= 0) || !(r.depth > 0)) throw new Error('Inset and depth need numbers in inches.'); return r; };
     return modal({
@@ -509,7 +545,7 @@
 
   // ===================== Cut File / Send to Cutter =====================
   function cutPageIndex(doc) {
-    for (let i = doc.pages.length - 1; i >= 0; i--) if (/^PLOT/.test(doc.pages[i].name)) return i;
+    for (let i = doc.pages.length - 1; i >= 0; i--) if (core.cut.prep.isPlotPage(doc.pages[i])) return i;
     return doc.pageIndex;
   }
   function onPage(doc, i, fn) { const cur = doc.pageIndex; doc.pageIndex = i; try { return fn(); } finally { doc.pageIndex = cur; } }
@@ -547,7 +583,7 @@
     load();
     const doc = MS.doc;
     const ci = cutPageIndex(doc);
-    const pageNote = el('div', { class: 'note' }, /^PLOT/.test(doc.pages[ci].name) ? `Cuts the plot page "${doc.pages[ci].name}".` : `No plot page yet - cuts the page "${doc.pages[ci].name}" as it is. Run Cut Page first for a clean stencil.`);
+    const pageNote = el('div', { class: 'note' }, core.cut.prep.isPlotPage(doc.pages[ci]) ? `Cuts the plot page "${doc.pages[ci].name}".` : `No plot page yet - cuts the page "${doc.pages[ci].name}" as it is. Run Cut Page first for a clean stencil.`);
     function makeCut(d) {
       const prof = read();
       const check = onPage(doc, ci, () => core.cut.prep.cutCheck(doc));
@@ -637,6 +673,13 @@
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'MixFont API key'), keyInp),
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, ''), keyState, clearKey),
       el('div', { class: 'note' }, 'Kept only on this computer, encrypted by Windows. Never in a job file, the program or the shared code.'));
+    // shop default lettering font (used for new lettering), and whether the last font picked becomes the default
+    const fontList = core.fonts.listFonts();
+    const fontPick = el('select', {}, el('option', { value: '' }, '(MonuShop Roman, or Block)'), ...fontList.map((f) => el('option', { value: f, selected: s.presets.letterFont === f }, f)));
+    const rememberBox = el('input', { type: 'checkbox', checked: s.presets.rememberFont !== false });
+    const letterRows = el('div', {},
+      el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Default font'), fontPick),
+      el('div', { class: 'row' }, el('label', {}, rememberBox, ' Always use the last font picked')));
     const lookRows = el('div', {},
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Work area colour'), bgPick, el('span', { class: 'note' }, 'kept off the grays so every finish shows')),
       el('div', { class: 'row' }, el('label', {}, edgesBox, ' Show a thin edge around every piece on screen (never in proofs or cut files)')),
@@ -648,6 +691,7 @@
         el('fieldset', {}, el('legend', {}, 'Look and safety'), lookRows),
         el('fieldset', {}, el('legend', {}, 'MixFont (AI fonts)'), keyRows),
         el('fieldset', {}, el('legend', {}, 'Folders (blank = the default shown in grey)'), rows),
+        el('fieldset', {}, el('legend', {}, 'Lettering'), letterRows),
         el('fieldset', {}, el('legend', {}, 'Shop presets (inches)'), grid(presetRows)),
         el('div', { class: 'note' }, `Settings file: ${MS.settingsFile}`)),
       buttons: [
@@ -668,6 +712,10 @@
           { const m = Number(autoMin.value); s.autosaveMinutes = Number.isFinite(m) && m >= 0 ? m : 2; }
           for (const r of rows) s[r.key] = r.inp.value.trim();
           for (const [k, inp] of Object.entries(presetInputs)) { const v = inp.get(); if (Number.isFinite(v)) s.presets[k] = v; }
+          s.presets.letterFont = fontPick.value; s.presets.rememberFont = rememberBox.checked;
+          if (fontPick.value) MS.font = fontPick.value;
+          if (s.presets.letterHeight > 0) MS.capHeight = s.presets.letterHeight;
+          core.tools.lettering.setDefaults({ font: MS.font, capHeight: MS.capHeight });
           MS.saveSettings();
           MS.emit('settings');
           MS.status('Settings saved.');

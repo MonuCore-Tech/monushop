@@ -103,6 +103,13 @@
       MS.settings = core.settings.load(MS.settingsFile);
       return MS.settings;
     },
+    // "Always use the last font": the font picked becomes the shop default for new lettering
+    rememberFont(font) {
+      const pz = MS.settings && MS.settings.presets;
+      if (!pz) return;
+      core.tools.lettering.setDefaults({ font, capHeight: MS.capHeight });
+      if (pz.rememberFont !== false && pz.letterFont !== font) { pz.letterFont = font; MS.saveSettings(); }
+    },
     saveSettings() {
       if (MS.smoke) return; // the start-up check never writes the user's settings
       try { core.settings.save(MS.settingsFile, MS.settings); } catch (e) { MS.status('Could not save settings: ' + e.message, true); }

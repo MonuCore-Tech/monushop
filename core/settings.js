@@ -19,7 +19,13 @@ const DEFAULTS = {
     boldStep: 0.015, speck: 0.09, lineWidth: 0.003, ceramicW: 3, ceramicH: 4, ceramicRing: 0.09,
     chamfer: { cutIn: 1, runTop: 6, runSide: 6, corners: 'Both', light: 'Left', seeThrough: 50 },
     connector: { inset: 2, depth: 1 },
-    dxfFixPasses: [0.005, 0.05, 1],
+    blastLine: 0.09, // Min Line / Line Width target (its own preset, apart from the panel hard line)
+    dxfFixPasses: [0.001, 0.1, 1], // Join Lines passes; still to be confirmed by the shop
+    letterFont: '', // shop default lettering font ('' = MonuShop Roman when it ships with the app, else MonuShop Block)
+    letterHeight: 1.5, // shop default letter height for new lettering
+    rememberFont: true, // the last font picked becomes the default
+    datesSmaller: 0.25, // Letter Height: lines after the first (dates) this much smaller than the name; 0 = off
+    roundRadius: 1, // Panel Maker: rounded corner radius
   },
   shapeBuilder: null, // last saved Stone Builder settings
   insertDesign: { setFinishes: true, lastSearch: '' },

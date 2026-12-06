@@ -8,13 +8,27 @@
 //         ceramic-ring, ceramic-frame, art-vase, art-flowers, art-design ...),
 //   finish (finish name), stoneId, owner (link to what it depends on), recipe (object)
 // shape: path (see geom.js), stroke {width,color} or null, fill (raw color for untagged art) or null, opacity
-// text: text, font, capHeight, x, y, align, lineGap, letterSpacing, style, outline (band width or 0)
+// text: text, font, capHeight, x, y, align, lineGap, letterSpacing, hScale (width only), style, outline (band width or 0)
 // image: href, x, y, w, h
 const G = require('./geom');
 const T = require('./text');
 const F = require('./finish');
 
 const FORMAT = 'monushop-job';
+
+// Recipes that carry geometry (art centrelines, a panel's inner box) follow every move, scale and mirror.
+// m: [a, b, c, d, e, f] as in geom.transform.
+function transformRecipe(o, m) {
+  if (!o.recipe) return;
+  const r = { ...o.recipe };
+  if (r.centerline) r.centerline = G.transform(r.centerline, m);
+  if (Array.isArray(r.inner) && r.inner.length === 4) {
+    const [x0, y0, x1, y1] = r.inner;
+    const a = G.mapPt(m, x0, y0), b = G.mapPt(m, x1, y1);
+    r.inner = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  }
+  o.recipe = r;
+}
 const VERSION = 1;
 
 class Doc {
@@ -124,23 +138,40 @@ class Doc {
     for (const id of [].concat(ids)) {
       const o = typeof id === 'object' ? id : this.get(id);
       if (!o) continue;
-      if (o.type === 'shape') o.path = G.translate(o.path, dx, dy);
-      else { o.x += dx; o.y += dy; }
+      if (o.type === 'shape') {
+        o.path = G.translate(o.path, dx, dy);
+        transformRecipe(o, [1, 0, 0, 1, dx, dy]);
+      } else { o.x += dx; o.y += dy; }
     }
   }
-  scale(ids, sx, sy, cx, cy) {
+  // opts.keepLines (default true): art line work drawn from a centreline is rebuilt at its own line width
+  // instead of being thinned or fattened with the art.
+  scale(ids, sx, sy, cx, cy, opts = {}) {
     for (const id of [].concat(ids)) {
       const o = typeof id === 'object' ? id : this.get(id);
       if (!o) continue;
       if (o.type === 'shape') {
+        const cl = o.recipe && o.recipe.centerline && o.recipe.lineWidth > 0 && opts.keepLines !== false ? o.recipe : null;
+        // only if the piece is still the band of its centreline (not edited by hand since)
+        const fresh = cl && (() => { const a = G.bbox(o.path), b = G.bbox(G.strokeToShape(cl.centerline, cl.lineWidth, 'round', 'round')); return a && b && Math.abs(a.x0 - b.x0) + Math.abs(a.y0 - b.y0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y1 - b.y1) < 0.004; })();
+        if (fresh) {
+          const centerline = G.scaleAbout(cl.centerline, sx, sy, cx, cy);
+          o.recipe = { ...o.recipe, centerline };
+          o.path = G.strokeToShape(centerline, cl.lineWidth, 'round', 'round');
+          continue;
+        }
+        if (cl) { const r = { ...o.recipe }; delete r.centerline; delete r.lineWidth; o.recipe = r; }
         o.path = G.scaleAbout(o.path, sx, sy, cx, cy);
+        transformRecipe(o, [sx, 0, 0, sy, cx - sx * cx, cy - sy * cy]);
         if (o.stroke && o.stroke.scaleWithShape !== false) o.stroke = { ...o.stroke, width: o.stroke.width * Math.sqrt(Math.abs(sx * sy)) };
       } else if (o.type === 'text') {
-        // live lettering scales by its capital height (uniform), anchored on its reference point
-        const s = Math.sqrt(Math.abs(sx * sy));
+        // live lettering stays live: the capital takes the up-and-down scale, a sideways stretch or condense
+        // only changes the width (hScale), so the ordered letter height never changes by accident
+        const ax = Math.abs(sx), ay = Math.abs(sy);
         o.x = cx + (o.x - cx) * sx; o.y = cy + (o.y - cy) * sy;
-        o.capHeight *= s;
-        if (o.lineGap != null) o.lineGap *= s;
+        o.capHeight *= ay;
+        if (Math.abs(ax - ay) > 1e-12) o.hScale = (o.hScale > 0 ? o.hScale : 1) * (ax / ay);
+        if (o.lineGap != null) o.lineGap *= ay;
       } else if (o.type === 'image') {
         const x0 = cx + (o.x - cx) * sx, y0 = cy + (o.y - cy) * sy;
         const x1 = cx + (o.x + o.w - cx) * sx, y1 = cy + (o.y + o.h - cy) * sy;
@@ -243,4 +274,24 @@ class Doc {
   }
 }
 
-module.exports = { Doc, FORMAT, VERSION };
+// After copying objects (Mirror Copy, Duplicate, Revision): links between the copies point at the copies.
+// idMap: old id -> new id. Panels get a new key per copy; a link to something that wasn't copied is dropped
+// (a copied panel never claims the original lettering), except stone links, which name the stone.
+function remapLinks(doc, copies, idMap) {
+  const keyMap = new Map();
+  const map = (id) => (idMap.has(id) ? idMap.get(id) : null);
+  for (const c of copies) {
+    if (typeof c.owner === 'string') {
+      const m = /^(text|shape) (\d+)$/.exec(c.owner);
+      if (m && map(Number(m[2])) != null) c.owner = `${m[1]} ${map(Number(m[2]))}`;
+    }
+    if (!c.recipe) continue;
+    const r = c.recipe = { ...c.recipe };
+    if (Array.isArray(r.texts)) r.texts = r.texts.map(map).filter((x) => x != null);
+    if (Array.isArray(r.content)) r.content = r.content.map(map).filter((x) => x != null);
+    if (r.areaId != null) r.areaId = map(r.areaId);
+    if (r.panel) { if (!keyMap.has(r.panel)) keyMap.set(r.panel, 'p' + doc.newId()); r.panel = keyMap.get(r.panel); }
+  }
+}
+
+module.exports = { Doc, FORMAT, VERSION, transformRecipe, remapLinks };
