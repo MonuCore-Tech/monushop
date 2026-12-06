@@ -237,7 +237,7 @@
     const ext = { dxf: 'dxf', pdf: 'pdf', jpg: 'jpg', svg: 'svg' }[kind];
     const file = await MS.saveDialog({ title: `Export ${kind.toUpperCase()}`, defaultPath: `${title}${kind === 'pdf' || kind === 'jpg' ? ' proof' : ''}.${ext}`, filters: [{ name: kind.toUpperCase(), extensions: [ext] }] });
     if (!file) return;
-    const granite = MS.view === 'granite' && MS.granite ? { view: 'granite', granite: MS.granite } : { view: 'finish' };
+    const granite = MS.view === 'granite' && MS.granite ? { view: 'granite', granite: MS.granite, graniteFor: MS.graniteFor } : { view: 'finish' };
     let data;
     if (kind === 'dxf') data = MS.io().dxf.exportDxf(MS.doc);
     else if (kind === 'pdf') data = MS.proof().pdf.exportPdf(MS.doc, { ...granite, title: MS.doc.meta.title });

@@ -53,7 +53,12 @@ function filesOf(item) {
 }
 function isDownloaded(dir, item) {
   const g = path.join(dir, safeId(item.id));
-  return fs.existsSync(path.join(g, 'granite.json')) && filesOf(item).every((f) => fs.existsSync(path.join(g, path.basename(f.file))));
+  // A file whose size no longer matches the list was updated online, so the granite counts as not downloaded
+  // and Get granites fetches the new pictures (getGranite then re-checks each file by SHA-256).
+  return fs.existsSync(path.join(g, 'granite.json')) && filesOf(item).every((f) => {
+    const p = path.join(g, path.basename(f.file));
+    return fs.existsSync(p) && (!f.bytes || fs.statSync(p).size === f.bytes);
+  });
 }
 
 /**
