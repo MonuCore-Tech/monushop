@@ -1,0 +1,30 @@
+name: Cutter profile
+description: Tell us how MonuShop cuts on your cutter, so every shop with the same machine gets working settings.
+labels: [cutter, good first issue]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Cutter make and model
+      placeholder: "e.g. Graphtec CE7000-60, Roland GR-640, GCC Expert II"
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How it's connected
+      options: [USB (shared as Windows printer), Serial / COM port, Network (TCP 9100), Saved .plt file sent another way]
+    validations:
+      required: true
+  - type: input
+    id: profile
+    attributes:
+      label: MonuShop profile you used
+      placeholder: "USB roll cutter / Generic HPGL / Generic HPGL (1000 steps/in) / Network"
+  - type: textarea
+    id: result
+    attributes:
+      label: Test cut result
+      description: Measure a known box (say 10 x 5 in). Was the size right? Right way up, or mirrored? Did the corners close? Any settings you had to change?
+    validations:
+      required: true
