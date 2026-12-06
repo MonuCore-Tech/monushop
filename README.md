@@ -94,6 +94,10 @@ A granite library is a folder with one subfolder per granite. Each holds `granit
 
 Installers are built by GitHub Actions from this repository. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for who can release, what gets signed, and exactly when MonuShop uses the internet (update check, optional MixFont fonts — nothing else).
 
+## Contributing
+
+Shops and developers are welcome. Report a bug, confirm your cutter's settings, or pick up a `good first issue`. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MonuShop is free software under the [MIT License](LICENSE): use it, change it, share it, even sell it. It comes **as is, with no warranty** — check every proof and cut file before cutting stone; the authors are not liable for any damage or loss.

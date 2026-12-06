@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and how-to
+    url: https://github.com/MonuCore-Tech/monushop/discussions
+    about: Ask how to do something, or show off a job you cut.
