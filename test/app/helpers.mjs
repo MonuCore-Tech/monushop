@@ -40,8 +40,8 @@ export async function launch(opts = {}) {
   w.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   // record native file dialogs instead of showing them (a test fails if one opens when it shouldn't)
   await ea.evaluate(({ dialog }) => {
-    global.__fileDialogs = [];
-    dialog.showOpenDialog = async (...a) => { global.__fileDialogs.push({ kind: 'open', opts: a[a.length - 1] }); return { canceled: true, filePaths: [] }; };
+    global.__fileDialogs = []; global.__nextOpen = [];
+    dialog.showOpenDialog = async (...a) => { global.__fileDialogs.push({ kind: 'open', opts: a[a.length - 1] }); const f = global.__nextOpen.shift(); return f ? { canceled: false, filePaths: [f] } : { canceled: true, filePaths: [] }; };
     dialog.showSaveDialog = async (...a) => { global.__fileDialogs.push({ kind: 'save', opts: a[a.length - 1] }); return { canceled: true }; };
   });
   await w.waitForFunction(() => window.MS && window.MS.doc && window.MS.canvas && document.querySelectorAll('#toolbar button.tool').length > 10, null, { timeout: 30000 });
@@ -118,6 +118,14 @@ function makeApp(ea, w, info) {
     sel: () => w.evaluate(() => window.MS.sel.slice()),
     eval: (fn, arg) => w.evaluate(fn, arg),
     fileDialogs: () => ea.evaluate(() => global.__fileDialogs.slice()),
+    nextFile: (f) => ea.evaluate((x, f) => { global.__nextOpen.push(f); }, f), // the next Open dialog answers with this file
+    // type into the top bar's X / Y / W / H boxes (Keep proportions off unless asked)
+    async size(vals, keep = false) {
+      const lock = w.locator('#pb-lock'); if ((await lock.isChecked()) !== keep) await lock.click();
+      for (const [k, v] of Object.entries(vals)) { await w.fill(`#pb-${k}`, String(v)); await w.press(`#pb-${k}`, 'Enter'); await w.waitForTimeout(120); }
+    },
+    async marquee(x0, y0, x1, y1) { await app.tool('Pick'); await app.dragFrom(x0, y0, x1, y1); },
+    async rect(x0, y0, x1, y1) { await app.tool('Rect'); await app.dragFrom(x0, y0, x1, y1); await app.tool('Pick'); return (await app.sel())[0]; },
     // ---- common steps ----
     async buildStone(fields = {}) {
       await app.tool('ST');
