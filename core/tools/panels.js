@@ -48,6 +48,16 @@ function ringParts(base, st, o, rectBox, r) {
   const mk = (dIn, dOut) => rectBox
     ? PS.rectRing(rectBox[0], rectBox[1], rectBox[2], rectBox[3], dIn, dOut, r)
     : G.ring(base, dIn, dOut, 'miter', MITER_LIMIT);
+  // a filled panel's hard line is a solid black backing (the face grown by the hard line) stacked behind the
+  // frost face, the way the shop builds it; Cut Page flattens the stack, so each edge is still cut once
+  const solid = (d) => rectBox
+    ? PS.rectCurve(rectBox[0] - d, rectBox[1] - d, rectBox[2] + d, rectBox[3] + d, r > 0 ? r + 0.41421356 * d : 0)
+    : G.offset(base, d, 'miter', MITER_LIMIT);
+  if (o.backing && st !== 'Frost Line') {
+    const back = { path: solid(hl), finish: 'Black', part: 'panel-hardline', backing: true };
+    const rest = ringParts(base, st, { ...o, backing: false }, rectBox, r).filter((p) => p.part !== 'panel-hardline');
+    return [back, ...rest];
+  }
   switch (st) {
     case 'Frost Line': return []; // a plain frost box at the inner size: the fill is the whole panel
     case 'Single Line': return [{ path: mk(0, hl), finish: 'Black', part: 'panel-hardline' }];
@@ -58,6 +68,15 @@ function ringParts(base, st, o, rectBox, r) {
       { path: mk(0, hl), finish: 'Black', part: 'panel-hardline' },
       { path: mk(hl + bl, hl + bl + hl), finish: 'Black', part: 'panel-hardline-outer' }];
   }
+}
+
+// The pieces of a panel on an inner outline, back to front: a filled panel is the black backing, then the frost
+// face, then any outer lines; an open panel is just its lines.
+function stackPieces(base, rec, rectBox, r, fillPath) {
+  if (!hasFill(rec)) return ringParts(base, rec.style, rec, rectBox, r);
+  const lines = ringParts(base, rec.style, { ...rec, backing: true }, rectBox, r);
+  const back = lines.filter((p) => p.backing), rest = lines.filter((p) => !p.backing);
+  return [...back, { path: fillPath, finish: 'Frost', part: 'panel-fill' }, ...rest];
 }
 
 function ringWidth(o) {
@@ -91,12 +110,10 @@ function boxPieces(rec, box) {
     // rounded (outward) corners: the frost face has the radius, each line follows it at an even width
     const rr = Math.max(0, Math.min(rec.roundRadius > 0 ? rec.roundRadius : 1, (x1 - x0) / 2, (y1 - y0) / 2));
     const base = roundRect(x0, y0, x1, y1, rr);
-    parts.push(...ringParts(base, rec.style, rec, null, 0));
-    if (hasFill(rec)) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+    parts.push(...stackPieces(base, rec, null, 0, base));
   } else if (rec.shape === 'Rectangle') {
     const r = rec.scallop ? rec.radius : 0;
-    parts.push(...ringParts(null, rec.style, rec, [x0, y0, x1, y1], r));
-    if (hasFill(rec)) parts.push({ path: PS.rectCurve(x0, y0, x1, y1, r), finish: 'Frost', part: 'panel-fill' });
+    parts.push(...stackPieces(null, rec, [x0, y0, x1, y1], r, PS.rectCurve(x0, y0, x1, y1, r)));
   } else {
     let base = PS.shapeAround(rec.shape, x0, y0, x1, y1);
     if (openB) {
@@ -106,8 +123,7 @@ function boxPieces(rec, box) {
       base = G.union(G.rect(bb.x0, legBottom, bb.x1, bb.cy), base);
       y0 = legBottom;
     }
-    parts.push(...ringParts(base, rec.style, rec, null, 0));
-    if (hasFill(rec)) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
+    parts.push(...stackPieces(base, rec, null, 0, base));
   }
   if (openB) {
     // cut every piece off at the die bottom: no bottom line, it runs off the stone
@@ -121,10 +137,8 @@ function guidePieces(rec, guidePath) {
   let base = Math.abs(rec.offset) > 0.0001 ? G.offset(guidePath, rec.offset, 'miter', MITER_LIMIT) : guidePath;
   const ring = ringWidth(rec);
   if (rec.toInside && ring > 0) base = G.offset(base, -ring, 'miter', MITER_LIMIT); // lines run inward: the outer one sits on the shape
-  if (!base.length) throw new Error('The shape is too small for these lines to run inward.');
-  const parts = [...ringParts(base, rec.style, rec, null, 0)];
-  if (hasFill(rec)) parts.push({ path: base, finish: 'Frost', part: 'panel-fill' });
-  return parts;
+  if (!base.length) throw new Error(rec.offset < 0 ? `The shape is too small for a panel ${Math.abs(rec.offset)} in inside it.` : 'The shape is too small for these lines to run inward.');
+  return stackPieces(base, rec, null, 0, base);
 }
 const RECIPE_KEYS = ['style', 'shape', 'offset', 'hardLine', 'frostLine', 'barLine', 'radius', 'scallop', 'rounded', 'roundRadius', 'textSpacing', 'panelSpacing', 'endSpacing', 'fixedWidth', 'toInside', 'filled', 'recreate', 'openBottom'];
 function recipeFrom(o, extra) { const r = {}; for (const k of RECIPE_KEYS) r[k] = o[k]; return { ...r, ...extra }; }
@@ -252,6 +266,11 @@ function buildPanel(doc, ids, options = {}) {
     }
     const results = [];
     for (const [key, set] of units) results.push(rebuildOne(doc, key, [...set], o));
+    // a shape that already has a panel following it: picking it again rebuilds that panel
+    for (const x of [...loose]) {
+      const fk = followKey(doc, x);
+      if (fk && loose.length === 1) { loose.splice(loose.indexOf(x), 1); results.push(rebuildOne(doc, fk, [], o)); }
+    }
     if (loose.length) results.push(buildOne(doc, loose, o, null));
     if (!results.length) throw new Error('Nothing left to put a panel around.');
     const r0 = results[0];
@@ -260,6 +279,10 @@ function buildPanel(doc, ids, options = {}) {
   });
 }
 
+function followKey(doc, shape) {
+  const p = doc.objects.find((x) => isPanelPart(x) && x.recipe && x.recipe.follow && x.recipe.source === shape.id);
+  return p ? p.recipe.panel : null;
+}
 function rebuildOne(doc, key, content, o) {
   const parts = panelParts(doc, key);
   const old = (parts.find((p) => p.recipe && (p.recipe.inner || p.recipe.guide)) || {}).recipe || null;
@@ -279,16 +302,26 @@ function rebuildOne(doc, key, content, o) {
   // the new pieces go where the old ones were in the stack
   const marker = anchor ? doc.add({ type: 'shape', path: [], name: 'panel marker' }, { behind: anchor.id }) : null;
   doc.remove(parts.map((p) => p.id));
-  const res = buildOne(doc, content, o, { keepInner: keep, marker, layer, rebuilt: true });
+  const followPath = old && old.follow ? old.outline : null;
+  const res = buildOne(doc, followPath ? [] : content, o, { keepInner: keep, marker, layer, rebuilt: true, followPath });
   if (marker) doc.remove([marker.id]);
   return res;
 }
 
+// one closed shape and no lettering - a stone piece (the die) or a plain drawn outline (no finish, no fill):
+// the panel follows it. A filled piece (lettering turned to curves, art) still gets a panel framed around it.
+function followable(content) {
+  const c = content.length === 1 ? content[0] : null;
+  if (!c || c.type !== 'shape' || c.part === 'panel-guide' || isPanelPart(c)) return false;
+  if (!(/^stone-/.test(c.part || '') || (!c.finish && !c.fill))) return false;
+  const closed = c.path.filter((sp) => sp.closed);
+  return closed.length > 0 && G.isClosed(closed);
+}
 function buildOne(doc, contentIn, o, ctx) {
   ctx = ctx || {};
   const L = require('./lettering');
   let content = contentIn.filter(Boolean);
-  if (!content.length) throw new Error('Nothing left to put a panel around.');
+  if (!content.length && !ctx.followPath) throw new Error('Nothing left to put a panel around.');
   let parts = [], guide = null, rec = null;
   let note = '';
   if (!o.recreate) {
@@ -299,6 +332,13 @@ function buildOne(doc, contentIn, o, ctx) {
     rec = recipeFrom(o, { guide: true });
     parts = guidePieces(rec, guide.path);
     guide.part = 'panel-guide'; guide.finish = null; guide.fill = null; guide.stroke = null; guide.name = 'Panel guide';
+  } else if (ctx.followPath || followable(content)) {
+    // a die (or any closed shape) with no lettering: the panel follows its outline, Offset in (negative) or out.
+    // The shape itself is left alone; the panel keeps a copy of the outline so it can be rebuilt or stretched.
+    const outline = ctx.followPath || G.clone(content[0].path.filter((sp) => sp.closed));
+    rec = recipeFrom(o, { follow: true, outline, source: content[0] ? content[0].id : undefined });
+    parts = guidePieces(rec, outline);
+    content = [];
   } else {
     content = content.filter((c) => c.part !== 'panel-guide');
     if (!content.length) throw new Error('Nothing left to put a panel around.');
@@ -324,14 +364,17 @@ function buildOne(doc, contentIn, o, ctx) {
   rec = { ...rec, panel: key, content: contentObjs.map((c) => c.id) };
   // panel pieces go directly behind the lettering (and its raised-letter background): fill lowest, rings above it
   const stack = [...contentObjs, ...bgs];
-  const behind = ctx.marker || guide || stack.reduce((a, b) => (doc.indexOf(b.id) < doc.indexOf(a.id) ? b : a));
+  const followed = rec.follow ? doc.get(rec.source) : null;
+  const behind = ctx.marker || guide || (stack.length ? stack.reduce((a, b) => (doc.indexOf(b.id) < doc.indexOf(a.id) ? b : a)) : null);
   const made = [];
-  const fills = parts.filter((p) => p.part === 'panel-fill');
-  const rings = parts.filter((p) => p.part !== 'panel-fill');
-  for (const p of [...fills, ...rings]) {
+  // added back to front: each new piece goes just behind the lettering (or just in front of the followed shape)
+  let front = followed && !ctx.marker ? followed.id : null;
+  for (const p of parts) {
     const obj = { type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Panel ' + p.part.replace('panel-', ''), recipe: { ...rec } };
     if (ctx.layer !== undefined) obj.layer = ctx.layer;
-    made.push(doc.add(obj, { behind: behind.id }));
+    const m = front != null ? doc.add(obj, { front }) : behind ? doc.add(obj, { behind: behind.id }) : doc.add(obj);
+    if (front != null) front = m.id;
+    made.push(m);
   }
   const all = [...made, ...bgs, ...contentObjs];
   let gid = null;
@@ -364,7 +407,7 @@ function diePanel(doc, ids, opts = {}) {
     if (!base.length) throw new Error(`The die is too small for a panel ${o.inset} in in from its edge.`);
     const key = 'p' + doc.newId();
     const rec = { ...recipeFrom(o), dieInset: o.inset, panel: key, content: [] };
-    const pieces = [{ path: base, finish: 'Frost', part: 'panel-fill' }, ...ringParts(base, o.style, o, null, 0)];
+    const pieces = stackPieces(base, o, null, 0, base);
     let at = die.id;
     const made = [];
     for (const p of pieces) {
@@ -372,7 +415,8 @@ function diePanel(doc, ids, opts = {}) {
       made.push(m); at = m.id;
     }
     const band = made.find((m) => m.part === 'panel-hardline') || made[made.length - 1];
-    return { faceId: made[0].id, bandId: band.id, panelId: key, ids: made.map((m) => m.id) };
+    const face = made.find((m) => m.part === 'panel-fill');
+    return { faceId: face.id, bandId: band.id, panelId: key, ids: made.map((m) => m.id) };
   });
 }
 
@@ -382,13 +426,16 @@ function diePanel(doc, ids, opts = {}) {
 function rescalePanel(doc, key, sx, sy, cx, cy, selected = null) {
   if (typeof key === 'string' && doc.groups[key]) key = 'g' + key; // a group id from an older caller
   const parts = panelParts(doc, key);
-  const withRec = parts.find((p) => p.recipe && (p.recipe.inner || p.recipe.guide));
+  const withRec = parts.find((p) => p.recipe && (p.recipe.inner || p.recipe.guide || p.recipe.follow));
   if (!withRec) return null;
   let rec = withRec.recipe;
   const content = panelContent(doc, key);
   const moving = content.filter((c) => c.part !== 'panel-guide' && (!selected || selected.has(c.id)));
   let pieces;
-  if (rec.guide) {
+  if (rec.follow) {
+    rec = { ...rec, outline: G.transform(rec.outline, [sx, 0, 0, sy, cx * (1 - sx), cy * (1 - sy)]) };
+    pieces = guidePieces(rec, rec.outline);
+  } else if (rec.guide) {
     const guide = content.find((m) => m.part === 'panel-guide');
     if (!guide) return null;
     doc.scale([guide.id], sx, sy, cx, cy);
@@ -405,8 +452,7 @@ function rescalePanel(doc, key, sx, sy, cx, cy, selected = null) {
     else doc.scale([c.id], sx, sy, cx, cy);
   }
   const first = parts.reduce((a, b) => (doc.indexOf(b.id) < doc.indexOf(a.id) ? b : a));
-  const fills = pieces.filter((p) => p.part === 'panel-fill'), rings = pieces.filter((p) => p.part !== 'panel-fill');
-  for (const p of [...fills, ...rings]) {
+  for (const p of pieces) {
     doc.add({ type: 'shape', path: p.path, part: p.part, finish: p.finish, name: 'Panel ' + p.part.replace('panel-', ''), recipe: { ...rec }, group: first.group || null, layer: first.layer }, { behind: first.id });
   }
   doc.remove(parts.map((p) => p.id));

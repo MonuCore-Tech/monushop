@@ -57,6 +57,32 @@ function setLetterHeight(doc, ids, height, ref = 'H', opts = {}) {
   });
 }
 
+// Font: the selected lettering takes another font and keeps its true capital height (each line measured the
+// same as before), in one undo step.
+function setFont(doc, ids, font) {
+  if (!font) throw new Error('Pick a font.');
+  return doc.transaction('Font', () => {
+    const texts = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && o.type === 'text');
+    for (const t of texts) {
+      const cap = T.measureCap(t);
+      t.font = font;
+      if (cap > 0) setLetterHeight(doc, [t.id], cap);
+    }
+    refreshEngaged(doc, texts.map((t) => t.id));
+    return texts.length;
+  });
+}
+
+// New lettering whose reference capital measures exactly the typed height (whatever the font), one undo step
+function addTrueText(doc, props) {
+  return doc.transaction('Add Text', () => {
+    const t = addText(doc, props);
+    const h = props && props.capHeight > 0 ? props.capHeight : defaults.capHeight;
+    if (T.measureCap(t) > 0) setLetterHeight(doc, [t.id], h);
+    return t;
+  });
+}
+
 // Letter Style: V-Cut / Frost / Polish, optional outline band (never on V-Cut)
 function setLetterStyle(doc, ids, style, outline = 0) {
   const st = String(style).toLowerCase().replace('-', '');
@@ -179,4 +205,4 @@ function textToShapes(doc, t) {
   return out;
 }
 
-module.exports = { setDefaults, getDefaults, ENGAGED_MARGIN, OUTLINE_BAND, addText, splitLines, setLetterHeight, setLetterStyle, quickEditList, retype, buildEngaged, refreshEngaged, textToShapes };
+module.exports = { setFont, addTrueText, setDefaults, getDefaults, ENGAGED_MARGIN, OUTLINE_BAND, addText, splitLines, setLetterHeight, setLetterStyle, quickEditList, retype, buildEngaged, refreshEngaged, textToShapes };

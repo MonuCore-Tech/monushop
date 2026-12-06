@@ -46,9 +46,40 @@
     fontSel.innerHTML = '';
     for (const f of core.fonts.listFonts()) fontSel.append(MS.ui.el('option', { value: f, selected: f === MS.font }, f));
   }
-  fontSel.addEventListener('change', () => { MS.font = fontSel.value; MS.rememberFont(MS.font); MS.status(`New lettering uses ${MS.font}.`); });
-  capIn.addEventListener('change', () => { const v = MS.parseIn(capIn.value); if (v > 0) { MS.capHeight = v; MS.status(`New lettering: ${MS.fmt(v)} in capitals.`); } else { capIn.value = MS.fmt(MS.capHeight); MS.status('Letter height must be more than 0.', true); } });
+  // Font and Letter height: with lettering picked they restyle it (one undo each, like any drawing program);
+  // with nothing picked they set what new lettering uses
+  const selTexts = () => (MS.doc ? MS.doc.expand(MS.sel).map((id) => MS.doc.get(id)).filter((o) => o && o.type === 'text') : []);
+  fontSel.addEventListener('change', () => {
+    const ts = selTexts();
+    if (ts.length) {
+      MS.run('Font', () => { const n = core.tools.lettering.setFont(MS.doc, ts.map((t) => t.id), fontSel.value); MS.status(`${fontSel.value} on ${n} line(s) of lettering; capital height kept. Undo puts it back.`); });
+      return;
+    }
+    MS.font = fontSel.value; MS.rememberFont(MS.font); MS.status(`New lettering uses ${MS.font}.`);
+  });
+  function applyCap() {
+    const v = MS.parseIn(capIn.value);
+    if (!(v > 0)) { fillLettering(); MS.status('Letter height must be more than 0.', true); return; }
+    const ts = selTexts();
+    if (ts.length) {
+      MS.run('Letter Height', () => { const r = core.tools.lettering.setLetterHeight(MS.doc, ts.map((t) => t.id), v); MS.status(`Letter height: ${r.count} line(s), capitals now ${MS.fmt(r.measured)} in. Undo puts it back.`); });
+      return;
+    }
+    MS.capHeight = v; core.tools.lettering.setDefaults({ font: MS.font, capHeight: v }); MS.status(`New lettering: ${MS.fmt(v)} in capitals.`);
+  }
+  capIn.addEventListener('change', applyCap);
+  capIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); capIn.blur(); } });
+  // the boxes show the picked lettering's font and height, else the settings for new lettering
+  function fillLettering() {
+    const t = selTexts()[0];
+    if (document.activeElement !== fontSel) fontSel.value = t && t.font ? t.font : MS.font;
+    if (document.activeElement !== capIn) capIn.value = MS.fmt(t ? core.text.measureCap(t) : MS.capHeight);
+    fontSel.title = t ? 'Font of the picked lettering (pick another to change it)' : 'Font for new lettering';
+    capIn.title = t ? 'Capital height of the picked lettering, inches (type a new one and press Enter)' : 'Capital height for new lettering, inches';
+  }
   MS.on('selection', fillPropbar);
+  MS.on('selection', fillLettering);
+  MS.on('change', fillLettering);
   MS.on('fonts', fillFonts);
 
   document.getElementById('pb-undo').addEventListener('click', () => cmd('undo'));

@@ -1,4 +1,5 @@
-// node:test reporter for the acceptance suite: PASS / FAIL / BLOCKED per test and a score line.
+// node:test reporter for the acceptance suite (and the app suite, MONUSHOP_SUITE=app): PASS / FAIL / BLOCKED per
+// test and a score line.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -33,14 +34,15 @@ export default async function* reporter(source) {
     }
   }
   const order = (r) => { const m = /^([A-Z]+)-(\d+)([a-z]?)/.exec(r.id); return m ? [m[1], +m[2], m[3]] : [r.id, 0, '']; };
-  const groups = ['SB', 'P', 'L', 'C', 'D', 'F', 'K', 'FL', 'B', 'A'];
+  const groups = ['R', 'SB', 'P', 'L', 'C', 'D', 'F', 'K', 'FL', 'B', 'A', 'G', 'W'];
+  const suite = process.env.MONUSHOP_SUITE || 'acceptance';
   results.sort((a, b) => { const [ga, na, sa] = order(a), [gb, nb, sb] = order(b); return (groups.indexOf(ga) - groups.indexOf(gb)) || (na - nb) || sa.localeCompare(sb); });
   const pass = results.filter((r) => r.status === 'PASS').length;
   const fail = results.filter((r) => r.status === 'FAIL').length;
   const blocked = results.filter((r) => r.status === 'BLOCKED');
-  const score = `${pass}/${results.length} acceptance tests pass (${fail} fail, ${blocked.length} blocked${blocked.length ? ': ' + [...new Set(blocked.map((b) => /MonuClip|MixFont|assets not copied/.test(b.reason) ? 'assets' : /SKIP_INSTALLER/.test(b.reason) ? 'installer skipped' : 'shop PC'))].join(', ') : ''})`;
+  const score = `${pass}/${results.length} ${suite} tests pass (${fail} fail, ${blocked.length} blocked${blocked.length ? ': ' + [...new Set(blocked.map((b) => /MonuClip|MixFont|assets not copied/.test(b.reason) ? 'assets' : /network|reach|online/i.test(b.reason) ? 'network' : /SKIP_INSTALLER/.test(b.reason) ? 'installer skipped' : 'shop PC'))].join(', ') : ''})`;
   yield `\n${'='.repeat(78)}\n${score}\n${'='.repeat(78)}\n`;
   const out = path.join(process.cwd(), 'test-output');
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'acceptance.json'), JSON.stringify({ score, pass, fail, blocked: blocked.length, total: results.length, results, when: new Date().toISOString() }, null, 1));
+  fs.writeFileSync(path.join(out, `${suite}.json`), JSON.stringify({ score, pass, fail, blocked: blocked.length, total: results.length, results, when: new Date().toISOString() }, null, 1));
 }

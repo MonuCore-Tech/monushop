@@ -15,7 +15,7 @@ function panelOn(shape, extra = {}) {
 }
 const TOL = 0.0015; // spec give 3 decimals
 
-test('P-1 Panels: Single Line rectangle on 1.5 in SMITH = 7.99 x 2.43 (black ring 0.09 around a 7.81 x 2.25 frost face)', () => {
+test('P-1 Panels: Single Line rectangle on 1.5 in SMITH = 7.99 x 2.43 (black backing 0.09 larger under a 7.81 x 2.25 frost face)', () => {
   const { b, parts: all } = panelOn('Rectangle');
   near(b.w, 7.99, TOL, 'width'); near(b.h, 2.43, TOL, 'height');
   // Filled Panel is on by default (gap 19): a frost face behind the hard line
@@ -23,8 +23,9 @@ test('P-1 Panels: Single Line rectangle on 1.5 in SMITH = 7.99 x 2.43 (black rin
   assert.equal(fill.length, 1); assert.equal(fill[0].finish, 'Frost'); near(G.area(fill[0].path), 7.81 * 2.25, 0.0005, 'frost face');
   const parts = all.filter((o) => o.part !== 'panel-fill');
   assert.equal(parts.length, 1); assert.equal(parts[0].finish, 'Black'); assert.equal(parts[0].part, 'panel-hardline');
-  // a true ring: the inside (7.81 x 2.25) is a hole
-  near(G.area(parts[0].path), 7.99 * 2.43 - 7.81 * 2.25, 0.0005, 'ring area');
+  // a solid black backing behind the face (the shop's stack); what shows is a true 0.09 ring
+  near(G.area(parts[0].path), 7.99 * 2.43, 0.0005, 'backing area');
+  near(G.area(G.difference(parts[0].path, fill[0].path)), 7.99 * 2.43 - 7.81 * 2.25, 0.0005, 'black that shows');
 });
 test('P-2 Panels: Oval 11.225 x 3.362', () => { const { b } = panelOn('Oval'); near(b.w, 11.225, TOL, 'width'); near(b.h, 3.362, TOL, 'height'); });
 test('P-3 Panels: Circle 8.308', () => { const { b } = panelOn('Circle'); near(b.w, 8.308, TOL, 'width'); near(b.h, 8.308, TOL, 'height'); });
@@ -46,7 +47,9 @@ test('P-9 Panels: open-bottom oval = 11.225 wide running to the die bottom, no b
   core.tools.shapeBuilder.buildStone(d, { style: 'Serp Top', dieLength: 36, dieHeight: 20 });
   const s = smithStandIn(d, 9.783); // SMITH where it sat in the field test (panel Y 9.783)
   const res = P.buildPanel(d, [s.id], { style: 'Single Line', shape: 'Oval', openBottom: true });
-  const ring = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
+  const hl = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
+  const face = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-fill');
+  const ring = { path: G.difference(hl.path, face.path) }; // the black that shows around the frost face
   const b = G.bbox(ring.path);
   near(b.w, 11.225, TOL, 'width (same as the closed oval)');
   near(b.y0, 0, 1e-6, 'runs to the die bottom');

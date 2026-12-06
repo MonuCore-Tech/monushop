@@ -47,6 +47,20 @@
         MS.status(`Die panel: frost face ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in, ${v} in in from the die, with its hard line. Stone Builder re-runs rebuild it.`);
       });
     },
+    // Vases: the built-in tapered vase at the stone's vase size, both sides, in one click (Shift = the Vases
+    // window, to use a vase file instead)
+    vases(e) {
+      if (e && e.shiftKey) { tools.dialog('addVase'); return; }
+      MS.run('Vases', () => {
+        const s = T.art.vaseStone(MS.doc, MS.sel);
+        if (!s) throw new Error('Build a stone with a base first (Stone Builder).');
+        const old = MS.doc.objects.filter((o) => o.part === 'art-vase' && String(o.stoneId) === String(s)).map((o) => o.id);
+        const res = MS.doc.transaction('Vases', () => { if (old.length) MS.doc.remove(old); return T.art.addVase(MS.doc, s, null, { builtIn: true }); });
+        MS.select(res.ids);
+        const b = MS.doc.bbox(res.ids.slice(0, res.ids.length / 2));
+        MS.status(res.warning || `Vases: ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in on stone ${s}, both sides. Shift-click Vases to use a vase file instead.`, !!res.warning);
+      });
+    },
     revision() {
       MS.run('Revision', () => { const r = core.commands.revision(MS.doc); MS.select([]); MS.status(`Revision: page copied to "${r.name}" (${r.count} objects). The original page is untouched.`); });
     },
@@ -184,7 +198,7 @@
     B('MonumentText', 'LT', 'Lettering: true letter height, V-Cut / Frost / Polish, outline, quick edit', () => tools.dialog('monumentText')),
     B('EngagedLettering', 'RL', 'Raised Letters: blasted background around the selected lettering, letters stay live', () => tools.engaged()),
     B('InsertDesign', 'AL', 'Art Library: search the design library by number, name or subject', () => tools.dialog('insertDesign')),
-    B('AddVase', 'VS', 'Vases: put vase art on the base beside the die, both sides', () => tools.dialog('addVase')),
+    B('AddVase', 'VS', 'Vases: a tapered vase at the stone\'s vase size (5 x 9) on the base, both sides (Shift-click = use a vase file)', (e) => tools.vases(e)),
     B('CeramicPhoto', 'PH', 'Photo Seat: white face with a 0.09 in black seat ring, optional photo', () => tools.dialog('ceramicPhoto')),
     B('MirrorObjects', 'MC', 'Mirror Copy: click it, then click the object to mirror from (Shift = across the stone)', (e) => tools.mirror(e)),
     B('DiePanel', 'DP', 'Die Panel: frost face inset from the die with its hard line, in one step', () => tools.diePanel()),

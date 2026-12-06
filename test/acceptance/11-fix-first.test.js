@@ -198,11 +198,12 @@ test('G-8 Stretching a panel rebuilds it (lines stay 0.09, lettering keeps its h
   const res = P.buildPanel(d, [t.id], { style: 'Single Line' });
   const ring = () => P.panelParts(d, res.panelId).find((o) => o.part === 'panel-hardline');
   const box = (p, odd) => G.unionBox(p.filter((_, i) => (G.nest(p)[i].depth % 2 === 1) === odd).map((sp) => G.bbox([sp])));
-  const inner0 = box(ring().path, true);
+  const shown = () => { const f = P.panelParts(d, res.panelId).find((o) => o.part === 'panel-fill'); return f ? G.difference(ring().path, f.path) : ring().path; }; // backing minus the face on it
+  const inner0 = box(shown(), true);
   const all = res.ids; // the panel and its lettering, picked together
   const bb = d.bbox(all);
   CMD.scale(d, all, 1.5, 1, bb.cx, bb.cy);
-  const inner = box(ring().path, true), outer = box(ring().path, false);
+  const inner = box(shown(), true), outer = box(shown(), false);
   near(inner.w, inner0.w * 1.5, 1e-6, 'inner width x1.5');
   near(inner.h, inner0.h, 1e-6, 'inner height unchanged');
   near((outer.w - inner.w) / 2, 0.09, 1e-6, 'hard line 0.09 at the ends'); near((outer.h - inner.h) / 2, 0.09, 1e-6, 'hard line 0.09 top and bottom');

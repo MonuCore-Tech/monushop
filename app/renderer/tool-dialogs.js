@@ -193,7 +193,7 @@
         ['Fixed width', f.fixedWidth, 'To Inside', f.toInside],
         ['Filled Panel', f.filled, 'ReCreate Panel', f.recreate], ['Open Bottom', f.openBottom, 'Group panel and text', f.groupText], ['Rounded corners', f.rounded, 'Corner radius', f.roundRadius],
       ]),
-      el('div', { class: 'note', style: 'margin-top:6px' }, 'Select the lettering (or a panel to rebuild it), then Build Panel.'),
+      el('div', { class: 'note', style: 'margin-top:6px' }, 'Select the lettering (or a panel to rebuild it), then Build Panel. With a die or any closed shape picked, the panel follows its outline (Offset: negative = inside). For the shop die panel in one step, use Die Panel (DP).'),
       el('fieldset', {}, el('legend', {}, 'Spacing'), grid([['Line gap', f.lineGap, 'Side gap', f.sideGap]])));
     const dlg = modal({
       title: 'Panel Maker', name: 'panels', docker: true, body,
@@ -253,7 +253,7 @@
       buttons: [
         { label: 'Apply height', primary: true, close: false, onClick: (d) => { const h = MS.parseIn(height.value); if (!(h > 0)) throw new Error('Type a letter height in inches.'); MS.capHeight = h; const ids = texts().map((t) => t.id); if (!ids.length) { d.msg(`New lettering will be ${MS.fmt(h)} in.`); return; } const sb = smaller.checked ? smallerBy.get() : 0; const r = L.setLetterHeight(MS.doc, ids, h, (ref.value || 'H').trim()[0] || 'H', sb > 0 ? { smallerBelow: sb } : {}); const multi = texts().some((t) => String(t.text).includes('\n')); const m = `Letter height: ${r.count} line(s), "${ref.value || 'H'}" measures ${MS.fmt(r.measured)} in${sb > 0 && multi ? `; lines after the first ${MS.fmt(h - sb)} in` : ''}.`; d.msg(m); MS.status(m); } },
         { label: 'Apply style', close: false, onClick: (d) => { const w = outline.checked ? width.get() : 0; if (outline.checked && !(w > 0)) throw new Error('Type the outline width.'); const n = L.setLetterStyle(MS.doc, MS.sel, style.value, w); const m = `Letter style ${style.selectedOptions[0].textContent}${w ? ` with ${MS.fmt(w)} in outline` : ''} on ${n} piece(s).`; d.msg(m); MS.status(m); } },
-        { label: 'Apply font', close: false, onClick: (d) => { MS.font = font.value; MS.rememberFont && MS.rememberFont(font.value); const ts = texts(); if (!ts.length) { d.msg(`New lettering will use ${font.value}.`); return; } MS.doc.transaction('Font', () => { for (const t of ts) t.font = font.value; L.refreshEngaged(MS.doc, ts.map((t) => t.id)); }); d.msg(`Font ${font.value} on ${ts.length} line(s). Re-apply the height so the capitals measure true.`); } },
+        { label: 'Apply font', close: false, onClick: (d) => { MS.font = font.value; MS.rememberFont && MS.rememberFont(font.value); const ts = texts(); if (!ts.length) { d.msg(`New lettering will use ${font.value}.`); return; } L.setFont(MS.doc, ts.map((t) => t.id), font.value); d.msg(`Font ${font.value} on ${ts.length} line(s); capital height kept.`); } },
         { label: 'Close' },
       ],
     });
@@ -445,11 +445,11 @@
     return modal({
       title: 'Vases', name: 'addVase',
       body: el('div', {},
-        el('div', {}, sid ? `The vase goes on stone ${sid}'s base, beside the die, with a mirrored copy on the other side. It replaces the plain vase blocks.` : 'There is no stone with a base yet. Build one with Stone Builder first.'),
+        el('div', {}, sid ? `Vases go on stone ${sid}'s base, beside the die, with a mirrored copy on the other side. They replace the plain vase blocks. Use the built-in tapered vase, or a vase file of your own.` : 'There is no stone with a base yet. Build one with Stone Builder first.'),
         el('div', { class: 'row' }, el('label', {}, setF, ' Set finishes (black = blast line, rest Frost)'))),
       buttons: [
         { label: 'Cancel' },
-        { label: 'Pick vase file...', primary: true, close: false, onClick: async (d) => {
+        { label: 'Use a vase file...', close: false, onClick: async (d) => {
           const s = stone();
           if (!s) throw new Error('Build a stone with a base first (Stone Builder).');
           const vasesDir = path.join(MS.folders().library || '', 'Vases');
@@ -463,6 +463,7 @@
           if (res.warning) MS.ui.message('Vases', res.warning);
           return false;
         } },
+        { label: 'Place built-in vases', primary: true, onClick: () => { MS.tools.vases(); } },
       ],
     });
   });

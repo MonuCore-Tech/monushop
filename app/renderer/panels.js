@@ -59,26 +59,126 @@
   }
 
   // ---------- granite ----------
-  function loadGranites() {
-    MS.granites = [];
-    granitePick.innerHTML = '';
-    const folder = MS.folders().granite;
-    try {
-      const lib = MS.proof().granite.loadGraniteLibrary(folder);
-      MS.granites = lib.granites;
-      graniteNote.textContent = lib.granites.length ? `${lib.granites.length} granite(s) from ${folder}` : `No granites found (${folder || 'no folder set'}). Proofs use the finish map grays.`;
-    } catch (e) {
-      graniteNote.textContent = 'Granite library not available: ' + e.message;
-    }
-    for (const g of MS.granites) granitePick.append(el('option', { value: g.id }, `${g.name} (${g.tileInches} in tile)`));
-    MS.granite = MS.granites[0] || null;
+  // The shop's own granite folder (Settings, or granites/ in the assets folder) wins. Otherwise the free online
+  // library: the list is read at start-up, a granite's pictures download the first time it is picked (the first
+  // one on its own), and "Get granites" downloads them all, with progress. Downloads go to <user folder>/granites.
+  const getBtn = document.getElementById('granite-get');
+  const bar = document.getElementById('granite-bar');
+  const barBox = document.getElementById('granite-progress');
+  const ipcErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  const DEFAULT_GRANITE = 'georgia-grey'; // GUESS: the first granite shown on a new install
+  let online = null; // { items, dir, fromCache }
+  let busy = null; // what is downloading
+  const fs = MS.fs, path = MS.path;
+  function ownFolder() {
+    const f = MS.folders().granite;
+    if (MS.settings && MS.settings.graniteFolder) return f;
+    if (f && fs.existsSync(f) && MS.proof().granite.loadGraniteLibrary(f).granites.length) return f;
+    return null;
   }
-  granitePick.addEventListener('change', () => { MS.granite = MS.granites.find((g) => g.id === granitePick.value) || null; if (MS.view === 'granite') renderGranite(); });
+  const downloadDir = () => path.join(MS.userData || MS.os.tmpdir(), 'granites');
+  function progress(frac) { barBox.classList.toggle('hidden', frac == null); bar.style.width = `${Math.round((frac || 0) * 100)}%`; }
+  function readLocal() {
+    const own = ownFolder();
+    const folder = own || downloadDir();
+    let lib = { granites: [] };
+    try { if (fs.existsSync(folder)) lib = MS.proof().granite.loadGraniteLibrary(folder); } catch (e) { graniteNote.textContent = 'Granite library not available: ' + e.message; }
+    MS.graniteMode = own ? 'own' : 'online';
+    MS.granites = lib.granites;
+    return { own, folder, lib };
+  }
+  function fillPick() {
+    const want = (MS.granite && MS.granite.id) || (MS.settings && MS.settings.granite) || '';
+    granitePick.innerHTML = '';
+    const have = new Set(MS.granites.map((g) => g.id));
+    for (const g of MS.granites) granitePick.append(el('option', { value: g.id }, `${g.name} (${g.tileInches} in tile)`));
+    if (MS.graniteMode === 'online' && online) {
+      for (const it of online.items) if (!have.has(it.id)) granitePick.append(el('option', { value: it.id }, `${it.name} (download ${Math.max(1, Math.round(it.bytes / 1e6))} MB)`));
+      // keep the online list's order
+      const order = new Map(online.items.map((it, i) => [it.id, i]));
+      [...granitePick.options].sort((a, b) => (order.get(a.value) ?? 1e9) - (order.get(b.value) ?? 1e9)).forEach((o) => granitePick.append(o));
+    }
+    MS.granite = MS.granites.find((g) => g.id === want) || MS.granites[0] || null;
+    granitePick.value = MS.granite ? MS.granite.id : want;
+  }
+  function noteText() {
+    if (MS.graniteMode === 'own') return `${MS.granites.length} granite(s) from your own folder ${ownFolder()} (Settings). Clear it in Settings to use the online library.`;
+    if (!online) return MS.granites.length ? `${MS.granites.length} granite(s) on this computer.` : 'Reading the online granite list...';
+    const n = online.items.filter((it) => MS.granites.some((g) => g.id === it.id)).length;
+    return `${online.items.length} granites in the free online library, ${n} on this computer${online.fromCache ? ' (offline: last list)' : ''}. Pick one to download it, or Get granites for all of them.`;
+  }
+  function loadGranites() {
+    readLocal();
+    fillPick();
+    graniteNote.textContent = noteText();
+    if (MS.graniteMode === 'online' && !MS.smoke) refreshOnline();
+  }
+  async function refreshOnline() {
+    try {
+      online = await MS.ipc.invoke('granites:index');
+    } catch (e) {
+      graniteNote.textContent = `${ipcErr(e)} ${MS.granites.length ? '' : 'Proofs use the finish map grays until then. '}Press Get granites to try again.`;
+      return;
+    }
+    readLocal(); fillPick(); graniteNote.textContent = noteText();
+    // a new install: bring in the first granite on its own so the Granite view works straight away
+    if (!MS.granites.length && online.items.length && !busy) {
+      const want = (MS.settings && MS.settings.granite) || DEFAULT_GRANITE;
+      const it = online.items.find((x) => x.id === want) || online.items[0];
+      pickGranite(it.id).catch(() => {});
+    }
+  }
+  async function pickGranite(id) {
+    const g = MS.granites.find((x) => x.id === id);
+    if (g) { MS.granite = g; } else {
+      const it = online && online.items.find((x) => x.id === id);
+      if (!it) return;
+      busy = it.name;
+      graniteNote.textContent = `Downloading ${it.name} (${Math.max(1, Math.round(it.bytes / 1e6))} MB, each picture checked)...`;
+      progress(0);
+      if (MS.view === 'granite') renderGranite();
+      try { await MS.ipc.invoke('granites:get', id); } catch (e) { busy = null; progress(null); graniteNote.textContent = ipcErr(e); if (MS.view === 'granite') renderGranite(); throw e; }
+      busy = null; progress(null);
+      readLocal();
+      MS.granite = MS.granites.find((x) => x.id === id) || MS.granite;
+      fillPick();
+      graniteNote.textContent = noteText();
+    }
+    if (MS.settings && MS.granite) { MS.settings.granite = MS.granite.id; MS.saveSettings(); }
+    granitePick.value = MS.granite ? MS.granite.id : id;
+    if (MS.view === 'granite') renderGranite();
+  }
+  MS.ipc.on('granites:progress', (e, p) => {
+    if (p.files) { progress(p.done / p.total); return; }
+    progress(p.total ? p.done / p.total : 0);
+    graniteNote.textContent = `Downloading granites: ${p.done} of ${p.total}${p.name ? ` (${p.name})` : ''}...${p.failed ? ` ${p.failed} failed.` : ''}`;
+  });
+  getBtn.addEventListener('click', async () => {
+    if (busy) { MS.status(`Still downloading ${busy}.`); return; }
+    busy = 'the granites';
+    getBtn.disabled = true;
+    try {
+      if (!online) { graniteNote.textContent = 'Reading the online granite list...'; online = await MS.ipc.invoke('granites:index'); }
+      progress(0);
+      const r = await MS.ipc.invoke('granites:getAll');
+      const bad = r.failed.length;
+      graniteNote.textContent = bad ? `${r.total - bad} of ${r.total} granites on this computer; ${bad} could not be downloaded: ${r.failed[0]}` : `All ${r.total} granites downloaded and checked (${downloadDir()}).`;
+      if (MS.graniteMode === 'own') graniteNote.textContent += ' Your own granite folder (Settings) is still the one in use.';
+      MS.status(bad ? `Get granites: ${bad} failed (see the Granite panel).` : `Get granites: all ${r.total} granites ready.`, bad > 0);
+    } catch (e) {
+      graniteNote.textContent = `${ipcErr(e)} Press Get granites to try again.`;
+    } finally {
+      busy = null; getBtn.disabled = false; progress(null);
+      if (MS.graniteMode === 'online') { const note = graniteNote.textContent; readLocal(); fillPick(); graniteNote.textContent = note; if (MS.view === 'granite') renderGranite(); }
+    }
+  });
+  granitePick.addEventListener('change', () => { pickGranite(granitePick.value).catch(() => {}); });
 
   function renderGranite() {
     graniteView.innerHTML = '';
     if (!MS.granite) {
-      graniteView.append(el('div', { class: 'msg' }, 'No granite library found. Pick a granite folder in Settings (each granite: a folder with granite.json and one seamless image per finish). Showing nothing until then - switch back with "Finish map".'));
+      graniteView.append(el('div', { class: 'msg' }, busy ? `Downloading ${busy} - the granite view draws as soon as the pictures are here.`
+        : 'No granite on this computer yet. Press "Get granites" in the Granite panel (free online library), or pick your own granite folder in Settings. Switch back with "Finish map".'));
       return;
     }
     try {

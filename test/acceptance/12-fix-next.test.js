@@ -17,6 +17,8 @@ const GR = core.proof.granite;
 const partsOf = (d, res) => P.panelParts(d, res.panelId);
 const one = (d, res, part) => partsOf(d, res).find((o) => o.part === part);
 const outerBox = (p) => G.unionBox(p.filter((_, i) => G.nest(p)[i].depth % 2 === 0).map((sp) => G.bbox([sp])));
+// what shows of a panel's hard line: a filled panel's black backing minus the frost face stacked on it
+const band = (d, res) => { const hl = one(d, res, 'panel-hardline'), f = one(d, res, 'panel-fill'); return f ? G.difference(hl.path, f.path) : hl.path; };
 const innerBox = (p) => G.unionBox(p.filter((_, i) => G.nest(p)[i].depth % 2 === 1).map((sp) => G.bbox([sp])));
 
 // ---------- 13-15: Stone Builder, Corner Bevel, Frosted Connector ----------
@@ -154,11 +156,11 @@ test('G-18 Spacing: multi-line text is split and spaced; two panels restyle sepa
   const p1 = P.buildPanel(g, [n.id, dt.id], { style: 'Single Line', textSpacing: 0.5 });
   CMD.move(g, [dt.id], 1, 0);
   const x0 = g.bbox(g.get(dt.id)).cx, gap0 = T.letterBox(g.get(n.id)).y0 - T.letterBox(g.get(dt.id)).y1;
-  const in0 = innerBox(one(g, p1, 'panel-hardline').path);
+  const in0 = innerBox(band(g, p1));
   const p2 = P.buildPanel(g, [...p1.ids], { style: 'Double Line', textSpacing: 0.75 });
   near(g.bbox(g.get(dt.id)).cx, x0, 1e-9, 'the date stays where it was nudged');
   near(T.letterBox(g.get(n.id)).y0 - T.letterBox(g.get(dt.id)).y1, gap0, 1e-9, 'the line gap is unchanged');
-  const in1 = innerBox(one(g, p2, 'panel-hardline').path);
+  const in1 = innerBox(band(g, p2));
   for (const k of ['x0', 'y0', 'x1', 'y1']) near(in1[k], in0[k], 1e-6, `inner frame ${k} unchanged`);
 });
 
@@ -177,7 +179,8 @@ test('G-19 Panels: Frost Line is one filled frost box at the inner size; Filled 
   assert.ok(fill, 'frost fill by default');
   const fb = G.bbox(fill.path), hb = G.bbox(hl.path);
   near(fb.w, 7.81, 1e-6); near(fb.h, 2.25, 1e-6); near(hb.w, 7.99, 1e-6); near(hb.h, 2.43, 1e-6);
-  assert.ok(e.indexOf(fill.id) < e.indexOf(hl.id), 'fill behind the hard line');
+  // the shop's stack: a solid black backing 0.09 larger, the frost face on top of it
+  assert.ok(e.indexOf(hl.id) < e.indexOf(fill.id), 'black backing behind the frost face');
 });
 
 test('G-20 Raised Letters: a height change rebuilds the background; in a panel the background stays inside the hard line', () => {
@@ -197,9 +200,10 @@ test('G-20 Raised Letters: a height change rebuilds the background; in a panel t
   const res = P.buildPanel(e, [m.id], { style: 'Single Line' });
   const ebg = e.objects.find((o) => o.part === 'engaged-background');
   const hl = one(e, res, 'panel-hardline');
-  const ib = innerBox(hl.path), gb = G.bbox(ebg.path);
+  const ib = innerBox(band(e, res)), gb = G.bbox(ebg.path);
   assert.ok(gb.x0 >= ib.x0 - 1e-9 && gb.x1 <= ib.x1 + 1e-9 && gb.y0 >= ib.y0 - 1e-9 && gb.y1 <= ib.y1 + 1e-9, 'background inside the hard line');
-  near(G.area(G.intersection(ebg.path, hl.path)), 0, 1e-9, 'no overlap with the hard line');
+  near(G.area(G.intersection(ebg.path, band(e, res))), 0, 1e-9, 'no overlap with the hard line');
+  void hl;
 });
 
 // ---------- 21-22: Bold, Size by Line ----------

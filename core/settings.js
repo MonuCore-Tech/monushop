@@ -9,7 +9,9 @@ const DEFAULTS = {
   assetsFolder: '', // the folder holding monuclip-svg/ and the MixFont fonts
   libraryFolder: '', // MonuClip SVGs (defaults to <assets>/monuclip-svg)
   fontsFolder: '', // MixFont OTF/TTF (defaults to <assets>/mixfont or <assets>/fonts)
-  graniteFolder: '', // granite library in our fill spec (optional)
+  graniteFolder: '', // the shop's own granite folder in our fill spec (optional; wins over the online library)
+  granite: '', // the granite last picked (its id)
+  graniteUrl: '', // online granite list ('' = the free MonuClip granite library)
   cutFolder: '', // where cut files are written (defaults to Documents/MonuShop Cut Files)
   cutterProfile: 'usb-roll-cutter',
   customProfiles: [],
