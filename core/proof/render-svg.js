@@ -45,7 +45,10 @@ function drawItems(doc, opts = {}) {
     } else fill = doc.fillOf(o);
     const item = { kind: 'path', id: o.id, path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
     let strips = [];
-    if (view === 'granite' && granite && finish && !part.startsWith('shade-')) {
+    // the piece's own granite when it has one and it is on this computer, else the job's
+    const g = (o.granite && typeof opts.graniteFor === 'function' && opts.graniteFor(o.granite)) || granite;
+    if (view === 'granite' && g && finish && !part.startsWith('shade-')) {
+      const granite = g;
       const slot = GR.finishSlot(finish, granite);
       if (slot && granite.finishes[slot]) {
         // the piece's own grain direction and offset (banded stones run different ways on different pieces)
@@ -85,7 +88,7 @@ function imageUrl(file, embed) {
 /**
  * Render the active page to an SVG string.
  * @param {Doc} doc
- * @param {{view?:'finish'|'granite', granite?:object, includeShading?:boolean, margin?:number, pxPerInch?:number,
+ * @param {{view?:'finish'|'granite', granite?:object, graniteFor?:(id:string)=>object|null, includeShading?:boolean, margin?:number, pxPerInch?:number,
  *   title?:string, embedImages?:boolean, background?:string|null}} [opts]
  */
 function renderSvg(doc, opts = {}) {
@@ -125,7 +128,8 @@ function renderSvg(doc, opts = {}) {
     const d = G.toSvgD(it.path, true);
     const fill = it.tile ? `url(#${patternFor(it)})` : it.fill || 'none';
     const st = it.stroke ? ` stroke="${esc(it.stroke.color || '#000000')}" stroke-width="${n4(it.stroke.width)}"` : '';
-    body.push(`<path d="${d}" fill="${esc(fill)}" fill-rule="evenodd"${st}${op}/>`);
+    const did = it.id != null ? ` data-id="${esc(String(it.id))}"` : '';
+    body.push(`<path${did} d="${d}" fill="${esc(fill)}" fill-rule="evenodd"${st}${op}/>`);
   }
   const ppi = opts.pxPerInch || 96;
   const out = [

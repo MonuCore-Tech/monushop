@@ -181,6 +181,22 @@ function setGrain(doc, ids, angle, offset) {
   });
 }
 
+// Granite per piece: with pieces picked, they show that granite (a base in another stone from the die, say);
+// with nothing picked, the whole job goes on the job granite, so every piece's own granite is cleared.
+// Saved with the piece; the Granite view, the PDF and the picture use it. One undo step.
+function setGranite(doc, ids, graniteId) {
+  return doc.transaction('Granite', () => {
+    if (!ids || !ids.length) {
+      let n = 0;
+      for (const pg of doc.pages) for (const o of pg.objects) if (o.granite) { delete o.granite; n++; }
+      return { scope: 'job', cleared: n };
+    }
+    const objs = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && (o.type === 'shape' || o.type === 'text'));
+    for (const o of objs) { if (graniteId) o.granite = graniteId; else delete o.granite; }
+    return { scope: 'pieces', count: objs.length };
+  });
+}
+
 // Revision: copy the page being worked on to a new tab ("<page> Rev 2", "Rev 3"...), with every object, group,
 // stone link and panel/lettering link, under new ids; the copy becomes the page being worked on.
 function revision(doc) {
@@ -204,4 +220,4 @@ function revision(doc) {
   });
 }
 
-module.exports = { revision, setGrain, move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };
+module.exports = { revision, setGrain, setGranite, move, scale, moveNode, remove, duplicate, group, ungroup, arrange, setLayer, boolean, offsetShape, textToCurves, addShape, hitTest, inMarquee };

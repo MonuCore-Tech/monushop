@@ -128,6 +128,51 @@
       pickGranite(it.id).catch(() => {});
     }
   }
+  // Bring a granite onto this computer if it isn't yet; returns it (or null).
+  async function ensureGranite(id) {
+    let g = MS.granites.find((x) => x.id === id);
+    if (g) return g;
+    const it = online && online.items.find((x) => x.id === id);
+    if (!it) return null;
+    busy = it.name;
+    graniteNote.textContent = `Downloading ${it.name} (${Math.max(1, Math.round(it.bytes / 1e6))} MB, each picture checked)...`;
+    progress(0);
+    try { await MS.ipc.invoke('granites:get', id); } catch (e) { busy = null; progress(null); graniteNote.textContent = ipcErr(e); throw e; }
+    busy = null; progress(null);
+    readLocal(); fillPick();
+    graniteNote.textContent = noteText();
+    g = MS.granites.find((x) => x.id === id) || null;
+    return g;
+  }
+  MS.graniteFor = (id) => MS.granites.find((x) => x.id === id) || null;
+  const graniteName = (id) => { const g = MS.graniteFor(id) || (online && online.items.find((x) => x.id === id)); return g ? g.name : id; };
+  // The Granite list, picked by hand: with pieces selected (in the finish map), those pieces get that granite;
+  // with nothing selected, the whole job goes on it (every piece's own granite is cleared). One undo step.
+  async function applyGranite(id) {
+    const ids = MS.view === 'granite' ? [] : MS.sel.slice();
+    const g = await ensureGranite(id);
+    if (!g) return;
+    if (ids.length) {
+      const r = MS.core.commands.setGranite(MS.doc, ids, g.id);
+      const job = MS.granite ? MS.granite.name : 'the job granite';
+      MS.status(`${g.name} on ${r.count} piece${r.count === 1 ? '' : 's'}; the rest stay ${job}. Press Granite view to see it. (Nothing selected = the whole job.)`);
+    } else {
+      MS.granite = g;
+      if (MS.settings) { MS.settings.granite = g.id; MS.saveSettings(); }
+      MS.doc.meta.granite = g.id;
+      const r = MS.core.commands.setGranite(MS.doc, [], g.id);
+      MS.status(`${g.name} on the whole job${r.cleared ? ` (${r.cleared} piece${r.cleared === 1 ? '' : 's'} with their own granite now ${g.name} too)` : ''}. Select a piece first to give it a different granite.`);
+    }
+    granitePick.value = g.id;
+    if (MS.view === 'granite') renderGranite();
+  }
+  // the list shows the selected piece's granite (or the job's)
+  function showPickFor() {
+    const o = MS.sel.length ? MS.doc.get(MS.sel[0]) : null;
+    const id = (o && o.granite) || (MS.granite && MS.granite.id);
+    if (id && [...granitePick.options].some((op) => op.value === id)) granitePick.value = id;
+  }
+  MS.on('selection', showPickFor);
   async function pickGranite(id) {
     const g = MS.granites.find((x) => x.id === id);
     if (g) { MS.granite = g; } else {
@@ -172,7 +217,7 @@
       if (MS.graniteMode === 'online') { const note = graniteNote.textContent; readLocal(); fillPick(); graniteNote.textContent = note; if (MS.view === 'granite') renderGranite(); }
     }
   });
-  granitePick.addEventListener('change', () => { pickGranite(granitePick.value).catch(() => {}); });
+  granitePick.addEventListener('change', () => { applyGranite(granitePick.value).catch(() => { if (MS.view === 'granite') renderGranite(); }); });
 
   function renderGranite() {
     graniteView.innerHTML = '';
@@ -182,7 +227,11 @@
       return;
     }
     try {
-      const svgText = MS.proof().svg.renderSvg(MS.doc, { view: 'granite', granite: MS.granite, title: MS.doc.meta.title });
+      const missing = [...new Set(MS.doc.objects.map((o) => o.granite).filter((id) => id && !MS.graniteFor(id)))];
+      if (missing.length && online && !busy) {
+        (async () => { for (const id of missing) { try { await ensureGranite(id); } catch (e) { /* noted in the panel */ } } if (MS.view === 'granite') renderGranite(); })();
+      }
+      const svgText = MS.proof().svg.renderSvg(MS.doc, { view: 'granite', granite: MS.granite, graniteFor: MS.graniteFor, title: MS.doc.meta.title });
       const holder = document.createElement('div');
       holder.innerHTML = svgText.replace(/^<\?xml[^>]*>\s*/, '');
       const s = holder.querySelector('svg');
