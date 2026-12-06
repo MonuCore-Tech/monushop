@@ -34,8 +34,13 @@ function mirrorObj(o, axis) {
   }
   else if (o.type === 'text') {
     // live text stays readable: it moves to the mirrored spot, the letters aren't flipped
+    // the letters as they show (not the anchor point) land mirrored, so a name and its copy sit evenly
+    const T = require('../text');
+    const b0 = G.bbox(T.outline(o));
     if (o.align === 'left') o.align = 'right'; else if (o.align === 'right') o.align = 'left';
     o.x = 2 * axis - o.x;
+    const b1 = G.bbox(T.outline(o));
+    if (b0 && b1) o.x += 2 * axis - b0.cx - b1.cx;
   } else if (o.type === 'image') o.x = 2 * axis - o.x - o.w;
 }
 

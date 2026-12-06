@@ -433,7 +433,31 @@
         { label: 'Close' },
       ],
     });
-    try { find(); } catch (e) { dlg.msg(e.message, true); }
+    // no design folder on this computer: open on the free online art
+    let startOnline = false;
+    try { const ix = libraryIndex(); startOnline = !!(ix.missing || !ix.items.length); } catch (e) { startOnline = true; }
+    if (startOnline) setMode('online').catch((e) => dlg.msg(e.message, true));
+    else { try { find(); } catch (e) { dlg.msg(e.message, true); } }
+    return dlg;
+  });
+
+  // ===================== Text Blocks =====================
+  reg('textBlocks', () => {
+    const TB = T.textBlocks;
+    const pz = MS.presets();
+    const die = TB.targetDie(MS.doc, MS.sel);
+    const fam = pz.familyHeight || TB.SHOP.familyHeight, nm = pz.letterHeight || MS.capHeight, dt = nm - (pz.datesSmaller != null ? pz.datesSmaller : TB.SHOP.datesSmaller);
+    let dlg = null;
+    const rows = TB.BLOCKS.map((b) => el('div', { class: 'row' },
+      el('button', { class: 'primary', style: 'width:120px', onclick: () => { MS.tools.textBlock(b); dlg.close(); } }, b),
+      el('span', { class: 'note' }, TB.DESCRIBE[b])));
+    dlg = modal({
+      title: 'Text Blocks', name: 'textBlocks', width: 520,
+      body: el('div', {},
+        el('div', { class: 'note' }, `${MS.font}: family name ${MS.fmt(fam)} in, first name ${MS.fmt(nm)} in, dates ${MS.fmt(dt)} in (Settings > shop presets). ${die ? `Goes on the ${MS.sel.length ? 'picked' : 'newest'} die, centred.` : 'No die yet: goes in the middle of the view.'}`),
+        rows),
+      buttons: [{ label: 'Close' }],
+    });
     return dlg;
   });
 

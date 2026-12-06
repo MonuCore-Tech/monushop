@@ -24,7 +24,8 @@ const DEFAULTS = {
     blastLine: 0.09, // Min Line / Line Width target (its own preset, apart from the panel hard line)
     dxfFixPasses: [0.001, 0.1, 1], // Join Lines passes; still to be confirmed by the shop
     letterFont: '', // shop default lettering font ('' = MonuShop Roman when it ships with the app, else MonuShop Block)
-    letterHeight: 1.5, // shop default letter height for new lettering
+    letterHeight: 1.5, // shop default letter height for new lettering (Text Blocks: the first name)
+    familyHeight: 2, // Text Blocks: the family name
     rememberFont: true, // the last font picked becomes the default
     datesSmaller: 0.25, // Letter Height: lines after the first (dates) this much smaller than the name; 0 = off
     roundRadius: 1, // Panel Maker: rounded corner radius

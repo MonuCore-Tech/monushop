@@ -281,6 +281,10 @@
       case 'zoomFit': MS.canvas.fit(); break;
       case 'viewFinish': MS.setView('finish'); break;
       case 'viewGranite': MS.setView('granite'); break;
+      case 'artLibrary': r('Art Library', () => MS.dialogs.open('insertDesign')); break;
+      case 'textBlock': MS.tools.textBlock(arg); break;
+      case 'vases': MS.tools.vases(); break;
+      case 'diePanel': MS.tools.diePanel(); break;
       default: console.warn('unknown command', name);
     }
   }

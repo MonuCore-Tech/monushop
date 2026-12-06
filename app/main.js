@@ -125,6 +125,15 @@ function buildMenu() {
       ],
     },
     {
+      label: 'Insert',
+      submenu: [
+        item('Art Library...', 'artLibrary', 'CmdOrCtrl+Shift+A'),
+        { label: 'Text Blocks', submenu: ['Single Line', 'Name Block', 'Single Block', 'Double Block', 'Date'].map((b) => ({ label: b, click: () => send('textBlock', b) })) },
+        item('Vases', 'vases'),
+        item('Die Panel...', 'diePanel'),
+      ],
+    },
+    {
       label: 'View',
       submenu: [
         item('Zoom In', 'zoomIn', 'CmdOrCtrl+='),

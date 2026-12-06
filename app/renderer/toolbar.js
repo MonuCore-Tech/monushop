@@ -61,6 +61,15 @@
         MS.status(res.warning || `Vases: ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in on stone ${s}, both sides. Shift-click Vases to use a vase file instead.`, !!res.warning);
       });
     },
+    // Text Blocks: drop a ready-made block on the picked (else newest) die, shop font and heights
+    textBlock(name) {
+      MS.run('Text Blocks', () => {
+        const pz = pr();
+        const r = T.textBlocks.addBlock(MS.doc, name, MS.sel, { font: MS.font, familyHeight: pz.familyHeight, letterHeight: pz.letterHeight || MS.capHeight, datesSmaller: pz.datesSmaller, center: MS.canvas.viewCenter(), layer: MS.doc.activeLayer });
+        MS.select(r.ids);
+        MS.status(`${name}: ${r.ids.length} piece(s) of lettering ${MS.fmt(r.box.w)} x ${MS.fmt(r.box.h)} in${r.dieId ? ' centred on the die' : ''}. Double-click to retype; the font box and Letter height restyle it.`);
+      });
+    },
     revision() {
       MS.run('Revision', () => { const r = core.commands.revision(MS.doc); MS.select([]); MS.status(`Revision: page copied to "${r.name}" (${r.count} objects). The original page is untouched.`); });
     },
@@ -181,7 +190,7 @@
   MS.tools = tools;
 
   // [icon file or null, short label, tooltip, onClick(e), tool mode id]
-  const B = (icon, label, tip, fn, mode) => ({ icon, label, tip, fn, mode });
+  const B = (icon, label, tip, fn, mode, extra) => ({ icon, label, tip, fn, mode, ...(extra || {}) });
   const layout = [
     ['Draw'],
     B(null, 'Pick', 'Pick tool: click to select, Shift-click adds, drag a box, drag to move, corners scale (Shift keeps proportions)', () => MS.canvas.setTool('select'), 'select'),
@@ -197,7 +206,8 @@
     B('PanelsAndSpacing', 'PN', 'Panel Maker: build a panel around the selected lettering; space lines', () => tools.dialog('panels')),
     B('MonumentText', 'LT', 'Lettering: true letter height, V-Cut / Frost / Polish, outline, quick edit', () => tools.dialog('monumentText')),
     B('EngagedLettering', 'RL', 'Raised Letters: blasted background around the selected lettering, letters stay live', () => tools.engaged()),
-    B('InsertDesign', 'AL', 'Art Library: search the design library by number, name or subject', () => tools.dialog('insertDesign')),
+    B('InsertDesign', 'Art', 'Art Library: browse the free online art by folder, or your own design folder; click a picture to bring it in', () => tools.dialog('insertDesign'), null, { wide: 'Art Library', iconKey: 'AL' }),
+    B(null, 'TB', 'Text Blocks: a name, a name with dates, a family block or a double block, dropped on the die in the shop font and heights', () => tools.dialog('textBlocks'), null, { wide: 'Text Blocks', iconKey: 'LT' }),
     B('AddVase', 'VS', 'Vases: a tapered vase at the stone\'s vase size (5 x 9) on the base, both sides (Shift-click = use a vase file)', (e) => tools.vases(e)),
     B('CeramicPhoto', 'PH', 'Photo Seat: white face with a 0.09 in black seat ring, optional photo', () => tools.dialog('ceramicPhoto')),
     B('MirrorObjects', 'MC', 'Mirror Copy: click it, then click the object to mirror from (Shift = across the stone)', (e) => tools.mirror(e)),
@@ -246,8 +256,14 @@
   for (const item of layout) {
     if (Array.isArray(item)) { bar.append(el('div', { class: 'sep' }, item[0])); continue; }
     const iconFile = item.icon ? path.join(iconDir, item.icon + '.ico') : null;
-    const btn = el('button', { class: 'tool', title: item.tip, 'data-label': item.label, onclick: (e) => { try { item.fn(e); } catch (err) { MS.reportError(err); } } });
-    const svgIcon = MS.icons && MS.icons[item.label];
+    const btn = el('button', { class: 'tool' + (item.wide ? ' wide' : ''), title: item.tip, 'data-label': item.label, onclick: (e) => { try { item.fn(e); } catch (err) { MS.reportError(err); } } });
+    const svgIcon = MS.icons && MS.icons[item.iconKey || item.label];
+    if (item.wide) { // the tools the shop looks for first: a wide button with the full name
+      const ic = el('span', { class: 'ic' }); if (svgIcon) ic.innerHTML = svgIcon;
+      btn.append(ic, el('span', { class: 'wn' }, item.wide));
+      bar.append(btn);
+      continue;
+    }
     if (svgIcon) {
       const ic = el('span', { class: 'ic' });
       ic.innerHTML = svgIcon;

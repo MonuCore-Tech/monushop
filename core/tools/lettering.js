@@ -51,10 +51,25 @@ function setLetterHeight(doc, ids, height, ref = 'H', opts = {}) {
         t.capHeight *= height / cap;
         if (Math.abs(T.measureCap(t, ref) - height) < 1e-7) break;
       }
+      // the lower lines measured too (their step is in true inches whatever the font)
+      if (opts.smallerBelow > 0 && t.lineHeights) calibrateLines(t, t.lineHeights.map((v, i) => (i ? height - opts.smallerBelow : null)), ref);
     }
     refreshEngaged(doc, texts.map((t) => t.id)); // a raised-letter background follows the new height
     return { count: texts.length, measured: T.measureCap(texts[0], ref) };
   });
+}
+
+// Lines 2 on with their own height: adjust each until its reference capital measures the wanted true height
+function calibrateLines(t, want, ref = 'H') {
+  if (!Array.isArray(t.lineHeights)) return;
+  for (let i = 1; i < t.lineHeights.length; i++) {
+    if (!(want[i] > 0) || !(t.lineHeights[i] > 0)) continue;
+    for (let k = 0; k < 3; k++) {
+      const m = T.measureLineCap(t, i, ref);
+      if (!(m > 0) || Math.abs(m - want[i]) < 1e-7) break;
+      t.lineHeights[i] *= want[i] / m;
+    }
+  }
 }
 
 // Font: the selected lettering takes another font and keeps its true capital height (each line measured the
@@ -64,9 +79,11 @@ function setFont(doc, ids, font) {
   return doc.transaction('Font', () => {
     const texts = doc.expand(ids).map((id) => doc.get(id)).filter((o) => o && o.type === 'text');
     for (const t of texts) {
-      const cap = T.measureCap(t);
+      const n = String(t.text || '').split('\n').length;
+      const caps = [...Array(n).keys()].map((i) => T.measureLineCap(t, i));
       t.font = font;
-      if (cap > 0) setLetterHeight(doc, [t.id], cap);
+      if (caps[0] > 0) setLetterHeight(doc, [t.id], caps[0]);
+      calibrateLines(t, caps);
     }
     refreshEngaged(doc, texts.map((t) => t.id));
     return texts.length;
