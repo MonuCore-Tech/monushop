@@ -5,9 +5,20 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' file:">
   <title>MonuShop</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
   <div id="app">
+    <header>
+      <strong><svg width="42" height="28" viewBox="0 0 42 28"><path fill="#16e5cd" d="M0 26 13 2l14 24h-7L13 14 7 26zm21-14L28 2l14 24h-7l-7-13-4 5z"/></svg>MonuShop</strong>
+      <span id="job"></span><button id="save-job">Save</button>
+      <nav>
+        <button id="design">Design</button><button id="preview">Granite Preview</button>
+        <button popovertarget="proof-menu">Proof</button><button popovertarget="cut-menu">Cut</button>
+      </nav>
+      <div popover id="proof-menu"><button data-command="exportPdf">PDF proof</button><button data-command="exportJpg">JPEG proof</button><button data-command="exportSvg">SVG proof</button></div>
+      <div popover id="cut-menu"><button data-tool="CT">Create cut page</button><button data-tool="CC">Cut check</button><button data-tool="CF">Cut file &amp; cutter settings</button></div>
+    </header>
     <div id="propbar">
       <span class="pb-group">
         <label title="Centre of the selection, left/right, in inches">X <input id="pb-x" class="num" type="text"></label>
@@ -40,13 +51,13 @@
           <rect id="marquee" class="hidden"></rect>
         </svg>
         <div id="granite-view" class="hidden"></div>
-        <div id="dockers"></div>
+
       </div>
       <div id="side">
-        <section>
-          <h3>Pages</h3>
-          <div id="pages"></div>
-        </section>
+        <nav><button id="properties">Properties</button><button id="show-layers">Layers</button><button data-tool="Art">Library</button></nav>
+        <div id="dockers"></div>
+        <div id="layer-group">
+        
         <section>
           <h3>Layers</h3>
           <div id="layers"></div>
@@ -55,6 +66,7 @@
             <button id="layer-move" title="Move the selection to the active layer">Move selection here</button>
           </div>
         </section>
+        </div>
         <section>
           <h3>Finish map</h3>
           <div id="legend"></div>
@@ -69,6 +81,7 @@
       </div>
     </div>
     <div id="statusbar">
+      <div id="pages"></div>
       <span id="status-msg">Ready.</span>
       <span id="status-tool"></span>
       <span id="status-pos"></span>
@@ -84,6 +97,7 @@
   <script src="panels.js"></script>
   <script src="icons.js"></script>
   <script src="toolbar.js"></script>
+  <script src="workspace.js"></script>
   <script src="editor.js"></script>
 </body>
 </html>
