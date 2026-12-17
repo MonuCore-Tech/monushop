@@ -54,7 +54,7 @@
     legendEl.innerHTML = '';
     for (const f of core.finish.FINISHES) {
       legendEl.append(el('div', { title: f.id != null ? `Click to set the selection to ${f.name} (key ${f.id})` : f.note || '', onclick: () => { if (f.id != null) MS.tools.applyFinish(f.name); } },
-        el('span', { class: 'swatch', style: `background:${core.finish.grayHex(f.gray)}` }), `${f.name}  ${f.id != null ? 'ID ' + f.id : '(no ID)'}  gray ${f.gray}`));
+        el('span', { class: 'swatch', style: `background:${core.finish.grayHex(f.gray)}` }), `${f.name}\n${f.id != null ? 'ID ' + f.id : '(no ID)'} · ${f.gray}`));
     }
   }
 
