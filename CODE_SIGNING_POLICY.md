@@ -1,8 +1,8 @@
 # Code signing policy
 
-MonuShop's Windows installers are built from this public repository by GitHub Actions (`.github/workflows/release.yml`) — never on a personal computer — and published on this repository's Releases page.
+MonuDraft's Windows installers are built from this public repository by GitHub Actions (`.github/workflows/release.yml`) — never on a personal computer — and published on this repository's Releases page.
 
-**Signing:** MonuShop has applied to the SignPath Foundation open-source program. Once accepted, Windows releases will carry: *Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).* Until then, releases are unsigned.
+**Signing:** MonuShop (now MonuDraft) has applied to the SignPath Foundation open-source program. Once accepted, Windows releases will carry: *Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).* Until then, releases are unsigned.
 
 ## Team roles
 
@@ -15,11 +15,11 @@ Everyone with access uses two-factor authentication on GitHub (and on SignPath o
 
 ## What gets signed
 
-Only the files built from this repository by the release workflow: `MonuShop-Setup-<version>.exe` and the program inside it. Third-party open-source libraries bundled with it are not represented as MonuShop code.
+Only the files built from this repository by the release workflow: `MonuDraft-Setup-<version>.exe` and the program inside it. Third-party open-source libraries bundled with it are not represented as MonuDraft code.
 
 ## Privacy
 
-MonuShop works on your own computer. Your jobs, drawings, art and settings stay there.
+MonuDraft works on your own computer. Your jobs, drawings, art and settings stay there.
 
 It only connects to the internet in these cases:
 

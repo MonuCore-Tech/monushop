@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' file:">
-  <title>MonuShop</title>
+  <title>MonuDraft</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
   <div id="app">
     <header>
-      <strong><svg width="42" height="28" viewBox="0 0 42 28"><path fill="#16e5cd" d="M0 26 13 2l14 24h-7L13 14 7 26zm21-14L28 2l14 24h-7l-7-13-4 5z"/></svg>MonuShop</strong>
+      <strong><svg width="42" height="28" viewBox="0 0 42 28"><path fill="#16e5cd" d="M0 26 13 2l14 24h-7L13 14 7 26zm21-14L28 2l14 24h-7l-7-13-4 5z"/></svg>MonuDraft</strong>
       <span id="job"></span><button id="save-job">Save</button>
       <nav>
         <button id="design">Design</button><button id="preview">Granite Preview</button>
@@ -74,7 +74,7 @@
         <section id="granite-section">
           <h3>Granite</h3>
           <select id="granite-pick" title="Pick a granite: with nothing selected it goes on the whole job; with pieces selected, on those pieces only"></select>
-          <button id="granite-get" title="Download every granite fill from the free online library into this computer's MonuShop folder (each picture checked)">Get granites</button>
+          <button id="granite-get" title="Download every granite fill from the free online library into this computer's local granite library (each picture checked)">Get granites</button>
           <div id="granite-progress" class="hidden"><div id="granite-bar"></div></div>
           <div id="granite-note" class="note"></div>
         </section>

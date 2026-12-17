@@ -1,5 +1,5 @@
 name: Cutter profile
-description: Tell us how MonuShop cuts on your cutter, so every shop with the same machine gets working settings.
+description: Tell us how MonuDraft cuts on your cutter, so every shop with the same machine gets working settings.
 labels: [cutter, good first issue]
 body:
   - type: input
@@ -19,7 +19,7 @@ body:
   - type: input
     id: profile
     attributes:
-      label: MonuShop profile you used
+      label: MonuDraft profile you used
       placeholder: "USB roll cutter / Generic HPGL / Generic HPGL (1000 steps/in) / Network"
   - type: textarea
     id: result

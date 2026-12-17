@@ -1,4 +1,6 @@
-# MonuShop
+# MonuDraft
+
+Formerly MonuShop. Existing `.monushop` jobs open directly. The file extension, font names, installer ID and update repository stay the same for compatibility.
 
 A free, stand-alone monument designer for the monument industry. It takes a job from order to stencil: build the stone, letter it, bring in art, set finishes, proof it, and send the cut file to the stencil cutter (any HPGL sign-shop cutter, roll or flatbed). It runs on the shop PC; no other design program is needed.
 
@@ -6,13 +8,13 @@ A free, stand-alone monument designer for the monument industry. It takes a job 
 
 ## Install (shop PC, Windows)
 
-1. Run `MonuShop Setup <version>.exe` (built by `npm run dist:win`, found in `dist/`). It is not code-signed yet, so Windows SmartScreen may ask you to confirm ("More info" → "Run anyway").
-2. Start MonuShop. Open **File > Settings** and point it at your own folders:
+1. Run `MonuDraft-Setup-<version>.exe` (built by `npm run dist:win`, found in `dist/`). It is not code-signed yet, so Windows SmartScreen may ask you to confirm ("More info" → "Run anyway").
+2. Start MonuDraft. Open **File > Settings** and point it at your own folders:
    - **Assets folder** — the folder holding `monuclip-svg/` (MonuClip stencil SVGs with `metadata/index.csv` and `previews/`) and your fonts (`mixfont/` or `fonts/`, OTF/TTF).
    - **Cut files folder** — where `.plt` files are written.
    - **Granite library** (optional, proofs) — one folder per granite with `granite.json` (see "Granite fill spec").
 3. **Cutter:** pick the *USB roll cutter* profile (or *Generic HPGL*). For USB, share the cutter as a Windows printer (Generic / Text Only driver) and type its share name (e.g. `\\localhost\Cutter`) as the port; for serial pick the COM port; for a network cutter type its address (raw TCP 9100). Do a test cut first.
-4. **Self-check (optional):** from a Command Prompt run `MonuShop.exe --smoke` in the install folder. It runs a full sample job inside the program on its own sample art and closes, with exit code 0 when everything worked.
+4. **Self-check (optional):** from a Command Prompt run `MonuDraft.exe --smoke` in the install folder. It runs a full sample job inside the program on its own sample art and closes, with exit code 0 when everything worked.
 
 Nothing in the program is tied to one shop: shop numbers (0.09 hard line, 3/8 raised-letter margin, panel spacing…) are editable presets, and every folder is chosen by the shop. No account is needed. The only key is optional: a shop's own MixFont API key for making AI fonts, typed into Settings and kept encrypted on that PC only.
 
@@ -49,8 +51,8 @@ The installed program checks for a newer version shortly after it starts and fro
 ## Build the installer
 
 ```
-npm run dist:win          # dist/MonuShop Setup <version>.exe
-npm run dist:mac          # dist/mac*/MonuShop.app, for testing
+npm run dist:win          # dist/MonuDraft-Setup-<version>.exe
+npm run dist:mac          # dist/mac*/MonuDraft.app, for testing
 ```
 
 ## Layout
@@ -92,7 +94,7 @@ A granite library is a folder with one subfolder per granite. Each holds `granit
 
 ## Code signing and privacy
 
-Installers are built by GitHub Actions from this repository. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for who can release, what gets signed, and exactly when MonuShop uses the internet (update check, optional MixFont fonts — nothing else).
+Installers are built by GitHub Actions from this repository. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for who can release, what gets signed, and exactly when MonuDraft uses the internet (update check, optional MixFont fonts — nothing else).
 
 ## Contributing
 
@@ -100,6 +102,6 @@ Shops and developers are welcome. Report a bug, confirm your cutter's settings, 
 
 ## License
 
-MonuShop is free software under the [Apache License 2.0](LICENSE): use it in your shop, change it, share it. It comes **as is, with no warranty**. Check every proof and cut file before cutting stone; the authors are not liable for any damage or loss. Versions 0.3.1 and earlier were released under the MIT License (see [NOTICE](NOTICE)).
+MonuDraft is free software under the [Apache License 2.0](LICENSE): use it in your shop, change it, share it. It comes **as is, with no warranty**. Check every proof and cut file before cutting stone; the authors are not liable for any damage or loss. Versions 0.3.1 and earlier were released under the MIT License (see [NOTICE](NOTICE)).
 
-The MonuShop fonts in `fonts/` ship with the program (see `fonts/README.md`). Art (MonuClip), the shop's own fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuShop" is the project's name, and the MonuCore name and logo (in `build/`) are trademarks, and neither is covered by the Apache License. Forks are welcome under a different name and logo.
+The MonuShop fonts in `fonts/` ship with the program (see `fonts/README.md`). Art (MonuClip), the shop's own fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuDraft" is the project's name, and the MonuCore name and logo (in `build/`) are trademarks, and neither is covered by the Apache License. Forks are welcome under a different name and logo.

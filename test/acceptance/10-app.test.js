@@ -22,7 +22,7 @@ test('A-1 App: Windows installer builds', (t) => {
     assert.equal(r.status, 0, `electron-builder failed (test-output/installer-build.log): ${(r.stderr || '').slice(-800)}`);
   }
   const exe = findExe();
-  assert.ok(exe.length, 'MonuShop Setup .exe in dist/');
+  assert.ok(exe.length, 'MonuDraft Setup .exe in dist/');
   const buf = fs.readFileSync(path.join(dist, exe[0]));
   assert.equal(buf.slice(0, 2).toString(), 'MZ', 'a Windows program');
   assert.ok(buf.length > 30e6, 'carries the app');
@@ -31,8 +31,8 @@ test('A-1 App: Windows installer builds', (t) => {
 
 test('A-1m App: Mac build (for testing on a Mac) packages and passes its own smoke check', (t) => {
   if (process.platform !== 'darwin') return blocked(t, 'Mac build needs a Mac');
-  const app = path.join(ROOT, 'dist', `mac-${process.arch}`, 'MonuShop.app');
-  const bin = path.join(app, 'Contents', 'MacOS', 'MonuShop');
+  const app = path.join(ROOT, 'dist', `mac-${process.arch}`, 'MonuDraft.app');
+  const bin = path.join(app, 'Contents', 'MacOS', 'MonuDraft');
   const stale = !fs.existsSync(bin) || fs.statSync(bin).mtimeMs < Math.max(newest(path.join(ROOT, 'app')), newest(path.join(ROOT, 'core')), fs.statSync(path.join(ROOT, 'package.json')).mtimeMs);
   if (stale) {
     if (process.env.MONUSHOP_SKIP_INSTALLER) return blocked(t, 'Mac build skipped (MONUSHOP_SKIP_INSTALLER set)');

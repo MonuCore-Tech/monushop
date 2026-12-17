@@ -8,7 +8,7 @@
     update();
   }
   watch(document.querySelector('title'), { childList:true, subtree:true, characterData:true }, () => {
-    byId('job').textContent = document.title.replace(/ - MonuShop$/, '');
+    byId('job').textContent = document.title.replace(/ - MonuDraft$/, '');
   });
   byId('save-job').onclick = () => MS.cmd('save');
   byId('design').onclick = () => MS.setView('finish');

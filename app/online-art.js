@@ -11,7 +11,7 @@ const BASES = process.env.MONUSHOP_ART_BASE ? [process.env.MONUSHOP_ART_BASE] : 
   'https://cdn.jsdelivr.net/gh/MonuCore-Tech/monuclip-art@main/',
   'https://raw.githubusercontent.com/MonuCore-Tech/monuclip-art/main/',
 ];
-const UA = { 'User-Agent': 'MonuShop' };
+const UA = { 'User-Agent': 'MonuDraft' };
 
 async function fetchBuf(url, ms = 20000) {
   const ctl = new AbortController();

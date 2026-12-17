@@ -1,4 +1,4 @@
-# MonuShop — Tool Spec
+# MonuDraft — Tool Spec
 
 How each tool behaves, the finish map, and the shop numbers. Every number here is an editable preset in Settings unless it says otherwise. Units are inches; the first stone's die bottom sits at y = 0, centred on x = 0.
 
@@ -13,7 +13,7 @@ How each tool behaves, the finish map, and the shop numbers. Every number here i
 
 ## Finish map
 
-Each finish class has one fill ID and one gray value, the same in MonuDraw and MonuShop.
+Each finish class has one fill ID and one gray value, the same in MonuDraw and MonuDraft.
 
 | Class | Fill ID (key) | Gray (0–255) | Gray % | Granite view |
 |---|---|---|---|---|

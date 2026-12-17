@@ -1,6 +1,6 @@
 {
   "name": "monushop",
-  "productName": "MonuShop",
+  "productName": "MonuDraft",
   "version": "0.3.2",
   "description": "Free stand-alone monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.",
   "main": "app/main.js",
@@ -29,7 +29,7 @@
   },
   "build": {
     "appId": "com.monucore.monushop",
-    "productName": "MonuShop",
+    "productName": "MonuDraft",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -65,8 +65,8 @@
       "license": "LICENSE",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "MonuShop",
-      "artifactName": "MonuShop-Setup-${version}.${ext}",
+      "shortcutName": "MonuDraft",
+      "artifactName": "MonuDraft-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
     },
     "mac": {
@@ -79,7 +79,7 @@
     "fileAssociations": [
       {
         "ext": "monushop",
-        "name": "MonuShop job"
+        "name": "MonuDraft job"
       }
     ],
     "publish": [

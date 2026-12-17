@@ -709,7 +709,7 @@
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Work area colour'), bgPick, el('span', { class: 'note' }, 'kept off the grays so every finish shows')),
       el('div', { class: 'row' }, el('label', {}, edgesBox, ' Show a thin edge around every piece on screen (never in proofs or cut files)')),
       el('div', { class: 'row' }, el('span', { style: 'width:110px' }, 'Autosave every'), autoMin, el('span', {}, 'minutes (0 = off). Unsaved work is offered back after a crash.')),
-      el('div', { class: 'row' }, el('label', {}, updBox, ' Check for a new version when MonuShop starts (reads the public Releases page; nothing about you or your jobs is sent)')));
+      el('div', { class: 'row' }, el('label', {}, updBox, ' Check for a new version when MonuDraft starts (reads the public Releases page; nothing about you or your jobs is sent)')));
     return modal({
       title: 'Settings', name: 'settings', width: 640,
       body: el('div', {},
@@ -810,5 +810,5 @@
     return dlg;
   });
 
-  reg('about', () => MS.ui.message('About MonuShop', `MonuShop ${require(path.join(MS.appRoot, 'package.json')).version}\nFree monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.\n\nUnits are inches. The die bottom sits at 0.\nKeys: Delete, Ctrl+Z / Shift+Ctrl+Z, Ctrl+D duplicate, arrows nudge 1/8 in (Shift = 1 in), Esc clears, Space-drag pans, Ctrl+wheel zooms, finish keys 0 3 4 5 6 7 8.`));
+  reg('about', () => MS.ui.message('About MonuDraft', `MonuDraft ${require(path.join(MS.appRoot, 'package.json')).version}\nMonuDraft.com\nFree monument designer: build the stone, letter it, bring in art, set finishes, proof it and cut the stencil.\n\nUnits are inches. The die bottom sits at 0.\nKeys: Delete, Ctrl+Z / Shift+Ctrl+Z, Ctrl+D duplicate, arrows nudge 1/8 in (Shift = 1 in), Esc clears, Space-drag pans, Ctrl+wheel zooms, finish keys 0 3 4 5 6 7 8.`));
 })();

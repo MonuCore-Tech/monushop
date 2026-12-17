@@ -10,7 +10,7 @@ const crypto = require('crypto');
 
 const DEFAULT_URL = 'https://cdn.jsdelivr.net/gh/MonuCore-Tech/monuclip-art@main/granites/index.json';
 const MIRRORS = { [DEFAULT_URL]: ['https://raw.githubusercontent.com/MonuCore-Tech/monuclip-art/main/granites/index.json'] };
-const UA = { 'User-Agent': 'MonuShop' };
+const UA = { 'User-Agent': 'MonuDraft' };
 
 /** Where the list comes from: MONUSHOP_GRANITE_URL (tests, a shop mirror), else settings.graniteUrl, else the public library. */
 function indexUrl(settings = {}) { return process.env.MONUSHOP_GRANITE_URL || settings.graniteUrl || DEFAULT_URL; }

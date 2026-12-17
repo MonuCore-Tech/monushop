@@ -6,7 +6,7 @@ body:
     id: what
     attributes:
       label: What happened?
-      description: What were you doing, what did you expect, and what did MonuShop do instead?
+      description: What were you doing, what did you expect, and what did MonuDraft do instead?
     validations:
       required: true
   - type: textarea
@@ -20,7 +20,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: MonuShop version
+      label: MonuDraft version
       description: Help > About
       placeholder: "0.3.1"
     validations:

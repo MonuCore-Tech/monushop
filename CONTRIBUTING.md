@@ -1,6 +1,6 @@
-# Contributing to MonuShop
+# Contributing to MonuDraft
 
-MonuShop is built by a monument shop, for monument shops. You don't have to be a programmer to help. A shop that does a test cut on its cutter and reports what happened is as useful as a code change.
+MonuDraft is built by a monument shop, for monument shops. You don't have to be a programmer to help. A shop that does a test cut on its cutter and reports what happened is as useful as a code change.
 
 ## Ways to help (easiest first)
 
@@ -31,13 +31,13 @@ npm run unit       # unit tests
 - **Drawing logic goes in `core/`**, and the window goes in `app/`. `core/` must run with no window, because that's what the tests drive.
 - **Add or update a test** in `test/` for what you changed. If it changes a shop number or a cut file, say what you measured.
 - **Shop numbers are presets, not hard-coded.** If a shop could want a different value, it belongs in Settings.
-- **No new internet calls.** MonuShop only goes online for updates and the optional MixFont fonts ([CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). Ask in Discussions first if your change needs more.
+- **No new internet calls.** MonuDraft only goes online for updates and the optional MixFont fonts ([CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). Ask in Discussions first if your change needs more.
 - **No art, fonts or granite photos you don't have the rights to.** Stencil art goes to [monuclip-art](https://github.com/MonuCore-Tech/monuclip-art) (CC0).
 
 ## How changes get in
 
 A maintainer reviews every pull request, usually within a day or two. The goal is to merge, so if something needs work, we'll say exactly what.
 
-**One-time sign-off:** on your first pull request, a bot asks you to sign the [Contributor License Agreement](CLA.md) by posting one comment. You keep the copyright in your work. The agreement lets the project keep its options open for the future. MonuShop itself is released under the [Apache License 2.0](LICENSE).
+**One-time sign-off:** on your first pull request, a bot asks you to sign the [Contributor License Agreement](CLA.md) by posting one comment. You keep the copyright in your work. The agreement lets the project keep its options open for the future. MonuDraft itself is released under the [Apache License 2.0](LICENSE).
 
 Be decent to each other. Shops that compete with one another work side by side here.

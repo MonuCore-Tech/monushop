@@ -1,5 +1,5 @@
 'use strict';
-// MonuShop desktop window (Electron main process).
+// MonuDraft desktop window (Electron main process).
 // The window shows app/renderer/index.html (local files only). The native menu sends commands to the
 // renderer over IPC; file dialogs and the settings file are handled here.
 // Smoke mode (--smoke): hidden window, the renderer runs the full job and reports back; we write the
@@ -25,24 +25,24 @@ function setupUpdater() {
   autoUpdater.on('update-available', async (info) => {
     const r = await dialog.showMessageBox(win, {
       type: 'info', buttons: ['Download it', 'Not now'], defaultId: 0, cancelId: 1, noLink: true,
-      title: 'Update available', message: `MonuShop ${info.version} is available (you have ${app.getVersion()}).`,
+      title: 'Update available', message: `MonuDraft ${info.version} is available (you have ${app.getVersion()}).`,
       detail: 'It downloads in the background while you keep working. You choose when to restart.',
     });
-    if (r.response === 0) { send('status', `Downloading MonuShop ${info.version}...`); autoUpdater.downloadUpdate().catch((err) => send('status', 'Update download failed: ' + err.message)); }
+    if (r.response === 0) { send('status', `Downloading MonuDraft ${info.version}...`); autoUpdater.downloadUpdate().catch((err) => send('status', 'Update download failed: ' + err.message)); }
   });
   autoUpdater.on('update-not-available', () => {
-    if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: 'No updates', message: `You have the newest MonuShop (${app.getVersion()}).`, noLink: true });
+    if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: 'No updates', message: `You have the newest MonuDraft (${app.getVersion()}).`, noLink: true });
     manualCheck = false;
   });
   autoUpdater.on('download-progress', (p) => send('status', `Downloading the update... ${Math.round(p.percent || 0)}%`));
   autoUpdater.on('update-downloaded', async (info) => {
     const r = await dialog.showMessageBox(win, {
       type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1, noLink: true,
-      title: 'Update ready', message: `MonuShop ${info.version} is ready to install.`,
-      detail: 'MonuShop will close (asking about unsaved work first), update, and start again.',
+      title: 'Update ready', message: `MonuDraft ${info.version} is ready to install.`,
+      detail: 'MonuDraft will close (asking about unsaved work first), update, and start again.',
     });
     if (r.response === 0) { pendingInstall = true; send('closeRequest'); }
-    else send('status', `MonuShop ${info.version} is downloaded; it installs next time you choose Help > Check for Updates.`);
+    else send('status', `MonuDraft ${info.version} is downloaded; it installs next time you choose Help > Check for Updates.`);
   });
   autoUpdater.on('error', (err) => {
     if (manualCheck) dialog.showMessageBox(win, { type: 'warning', title: 'Update check failed', message: 'Could not check for updates.', detail: String(err && err.message || err).slice(0, 400), noLink: true });
@@ -67,7 +67,11 @@ let allowClose = false;
 let recent = [];
 
 // A separate user folder (settings, downloads) for a test run: MONUSHOP_USER_DATA=<folder>
-if (process.env.MONUSHOP_USER_DATA) app.setPath('userData', process.env.MONUSHOP_USER_DATA);
+// Electron derives userData from productName. Reuse pre-rename profiles in place.
+const profileOverride = process.env.MONUDRAFT_USER_DATA || process.env.MONUSHOP_USER_DATA;
+const oldProfile = path.join(app.getPath('appData'), 'MonuShop');
+if (profileOverride) app.setPath('userData', profileOverride);
+else if (!SMOKE && fs.existsSync(oldProfile)) app.setPath('userData', oldProfile);
 
 if (SMOKE) {
   app.disableHardwareAcceleration();
@@ -83,12 +87,12 @@ function buildMenu() {
   const mac = process.platform === 'darwin';
   const item = (label, cmd, accelerator, extra = {}) => ({ label, accelerator, click: () => send(cmd), ...extra });
   const template = [
-    ...(mac ? [{ label: 'MonuShop', submenu: [{ label: 'About MonuShop', click: () => send('about') }, { type: 'separator' }, { role: 'quit' }] }] : []),
+    ...(mac ? [{ label: 'MonuDraft', submenu: [{ label: 'About MonuDraft', click: () => send('about') }, { type: 'separator' }, { role: 'quit' }] }] : []),
     {
       label: 'File',
       submenu: [
         item('New', 'new', 'CmdOrCtrl+N'),
-        item('Open .monushop...', 'open', 'CmdOrCtrl+O'),
+        item('Open MonuDraft job...', 'open', 'CmdOrCtrl+O'),
         { label: 'Open Recent', submenu: recent.length ? recent.map((f) => ({ label: f, click: () => send('openRecent', f) })) : [{ label: '(none yet)', enabled: false }] },
         { type: 'separator' },
         item('Save', 'save', 'CmdOrCtrl+S'),
@@ -147,14 +151,14 @@ function buildMenu() {
         { role: 'toggleDevTools' },
       ],
     },
-    { label: 'Help', submenu: [{ label: 'Check for Updates...', click: () => checkForUpdates(true) }, { type: 'separator' }, item('About MonuShop', 'about')] },
+    { label: 'Help', submenu: [{ label: 'Check for Updates...', click: () => checkForUpdates(true) }, { type: 'separator' }, item('About MonuDraft', 'about')] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1400, height: 900, title: 'MonuShop', show: !SMOKE,
+    width: 1400, height: 900, title: 'MonuDraft', show: !SMOKE,
     icon: path.join(appRoot, 'build', 'icon.png'),
     backgroundColor: '#f2f2f2',
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
@@ -239,7 +243,7 @@ ipcMain.on('smoke:result', async (e, result) => {
   }
   const out = process.env.MONUSHOP_SMOKE_OUT;
   if (out) { try { fs.writeFileSync(out, JSON.stringify(result, null, 2)); } catch (err) { console.error('Could not write smoke result:', err.message); } }
-  console.log(`MonuShop smoke: ${result && result.ok ? 'OK' : 'FAILED'}`);
+  console.log(`MonuDraft smoke: ${result && result.ok ? 'OK' : 'FAILED'}`);
   if (result && !result.ok) console.log(JSON.stringify({ errors: result.errors }, null, 2));
   app.exit(result && result.ok ? 0 : 1);
 });
@@ -254,7 +258,7 @@ app.whenReady().then(() => {
     setTimeout(() => {
       const out = process.env.MONUSHOP_SMOKE_OUT;
       if (out) { try { fs.writeFileSync(out, JSON.stringify({ ok: false, errors: ['timed out after 120 s'] })); } catch (e) { /* ignore */ } }
-      console.log('MonuShop smoke: timed out');
+      console.log('MonuDraft smoke: timed out');
       app.exit(2);
     }, 120000).unref();
     win.webContents.on('render-process-gone', (e, d) => {

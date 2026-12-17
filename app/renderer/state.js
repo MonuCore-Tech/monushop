@@ -1,5 +1,5 @@
 'use strict';
-// Shared state for the MonuShop window: the core, the open job, the selection, settings and status line.
+// Shared state for the MonuDraft window: the core, the open job, the selection, settings and status line.
 // Every renderer file hangs its pieces on window.MS (each file is wrapped so their names don't clash).
 (function () {
   const path = require('path');
@@ -80,7 +80,7 @@
       MS.sel = MS.sel.filter((id) => d.get(id));
       MS.emit('change');
       MS.emit('selection');
-      const t = `${MS.dirty ? '* ' : ''}${MS.file ? path.basename(MS.file) : (d.meta && d.meta.title) || 'Untitled'} - MonuShop`;
+      const t = `${MS.dirty ? '* ' : ''}${MS.file ? path.basename(MS.file) : (d.meta && d.meta.title) || 'Untitled'} - MonuDraft`;
       if (document.title !== t) { document.title = t; ipcRenderer.send('title', t); }
     },
     select(ids, add) {

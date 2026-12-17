@@ -132,7 +132,7 @@
     let info = {};
     try { info = JSON.parse(fs.readFileSync(f + '.json', 'utf8')); } catch (e) { /* no info */ }
     const when = info.savedAt ? new Date(info.savedAt).toLocaleString() : 'the last session';
-    const yes = await MS.ui.confirm('Recover unsaved work?', `MonuShop closed without saving. There is autosaved work from ${when}${info.file ? ` (${path.basename(info.file)})` : ''}. Open it?`, 'Recover it', 'Throw it away');
+    const yes = await MS.ui.confirm('Recover unsaved work?', `MonuDraft closed without saving. There is autosaved work from ${when}${info.file ? ` (${path.basename(info.file)})` : ''}. Open it?`, 'Recover it', 'Throw it away');
     if (yes) {
       try {
         MS.setDoc(core.Doc.parse(fs.readFileSync(f, 'utf8')), info.file || null);
@@ -148,7 +148,7 @@
   async function openJob(file) {
     if (!(await confirmDiscard('opening another job'))) return;
     if (!file) {
-      const f = await MS.openDialog({ title: 'Open a MonuShop job', properties: ['openFile'], filters: [{ name: 'MonuShop job', extensions: ['monushop'] }] });
+      const f = await MS.openDialog({ title: 'Open a MonuDraft job', properties: ['openFile'], filters: [{ name: 'MonuDraft job', extensions: ['monushop'] }] });
       if (!f.length) return;
       file = f[0];
     }
@@ -163,7 +163,7 @@
   async function saveJob(as) {
     let file = MS.file;
     if (as || !file) {
-      file = await MS.saveDialog({ title: 'Save the job', defaultPath: `${(MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '')}.monushop`, filters: [{ name: 'MonuShop job', extensions: ['monushop'] }] });
+      file = await MS.saveDialog({ title: 'Save the job', defaultPath: `${(MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '')}.monushop`, filters: [{ name: 'MonuDraft job', extensions: ['monushop'] }] });
       if (!file) return;
     }
     if (!MS.doc.meta.created) MS.doc.meta.created = new Date().toISOString();
@@ -182,7 +182,7 @@
   }
   async function saveCopy() {
     const base = MS.file ? path.basename(MS.file, '.monushop') : (MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '');
-    const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.monushop`, filters: [{ name: 'MonuShop job', extensions: ['monushop'] }] });
+    const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.monushop`, filters: [{ name: 'MonuDraft job', extensions: ['monushop'] }] });
     if (!file) return;
     fs.writeFileSync(file, MS.doc.serialize());
     MS.status(`Copy saved to ${file}. You are still working in ${MS.file ? path.basename(MS.file) : 'the unsaved job'}.`);
@@ -200,7 +200,7 @@
     MS.setDoc(new core.Doc()); MS.canvas.fit(); clearAutosave(); MS.status('New job.');
   }
   async function closeRequest() {
-    if (await confirmDiscard('closing MonuShop')) { clearAutosave(); ipc.send('app:close'); }
+    if (await confirmDiscard('closing MonuDraft')) { clearAutosave(); ipc.send('app:close'); }
   }
   function importShapes(file) {
     const io = MS.io();
