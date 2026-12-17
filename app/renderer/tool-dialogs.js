@@ -685,7 +685,7 @@
       presetInputs[a] = num(pr[a]); if (b) presetInputs[b] = num(pr[b]);
       presetRows.push([a, presetInputs[a], b || null, b ? presetInputs[b] : null]);
     }
-    const bgPick = el('select', {}, ...[['blue', 'Blue (default)'], ['green', 'Green'], ['tan', 'Tan'], ['dark', 'Dark'], ['gray', 'Gray (old look)']].map(([v, t]) => el('option', { value: v, selected: (s.canvasColor || 'blue') === v }, t)));
+    const bgPick = el('select', {}, ...[['blue', 'Blue'], ['green', 'Green'], ['tan', 'Tan'], ['dark', 'Graphite (default)'], ['gray', 'Gray (old look)']].map(([v, t]) => el('option', { value: v, selected: (s.canvasColor || 'dark') === v }, t)));
     bgPick.addEventListener('change', () => { const w = document.getElementById('canvas-wrap'); if (w) w.setAttribute('data-bg', bgPick.value); });
     const edgesBox = el('input', { type: 'checkbox', checked: s.showEdges !== false });
     const autoMin = el('input', { type: 'text', class: 'num', value: String(s.autosaveMinutes == null ? 2 : s.autosaveMinutes) });
