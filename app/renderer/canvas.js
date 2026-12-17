@@ -163,6 +163,21 @@
         lines.push(`<line x1="0" y1="${sy}" x2="${w}" y2="${sy}" class="${y === 0 ? 'axis' : y % 12 === 0 ? 'major' : ''}"/>`);
       }
     }
+    // Inch scales share the exact world-to-screen transform used by the drawing.
+    lines.push('<g class="scales"><rect width="100%" height="21"/><rect width="32" height="100%"/>');
+    const interval = [0.025,0.05,0.1,0.25,0.5,1,2,4,6,12,24,48,96,120].find(n => n * V.z >= 46) || 120;
+    for (const horizontal of [true, false]) {
+      const start = horizontal ? wx0 : wy0, end = horizontal ? wx1 : wy1;
+      const tick = interval / 4;
+      for (let i = Math.ceil(start / tick); i <= Math.floor(end / tick); ++i) {
+        const p = horizontal ? V.tx + i * tick * V.z : V.ty - i * tick * V.z;
+        if (p < (horizontal ? 33 : 23)) continue;
+        const len = i % 4 ? 3 : 7;
+        lines.push(horizontal ? `<path d="M${p} 21v-${len}"/>` : `<path d="M32 ${p}h-${len}"/>`);
+        if (!(i % 4)) lines.push(`<text x="${horizontal ? p : 13}" y="${horizontal ? 12 : p + 3}">${Number((i*tick).toFixed(3))}</text>`);
+      }
+    }
+    lines.push('</g>');
     gridG.innerHTML = lines.join('');
   }
 
