@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const G = require('../geom');
+const rock = require('./rock-pitch');
 const render = require('../monu-render');
 const GR = require('./granite');
 
@@ -120,6 +121,10 @@ function renderSvg(doc, opts = {}) {
   };
   const body = [];
   if (opts.background !== null) body.push(`<rect x="${n4(fr.x0)}" y="${n4(-fr.y1)}" width="${n4(fr.w)}" height="${n4(fr.h)}" fill="${esc(opts.background || '#ffffff')}"/>`);
+  let reliefReady=false;
+  const sides=opts.rockPitchSides ?? doc.meta?.rockPitchSides;
+  const broken=new Map();
+  const lastPiece=new Map(items.map(it=>[it.path,it]));
   for (const it of items) {
     const op = it.opacity < 1 ? ` opacity="${n4(it.opacity)}"` : '';
     if (it.kind === 'image') {
@@ -128,7 +133,13 @@ function renderSvg(doc, opts = {}) {
       body.push(`<image href="${esc(href || '')}" x="${n4(it.x)}" y="${n4(-(it.y + it.h))}" width="${n4(it.w)}" height="${n4(it.h)}" preserveAspectRatio="none"${op}/>`);
       continue;
     }
-    const d = G.toSvgD(it.path, true);
+    const face = it.finish === 'Rock Pitch';
+    const side = sides && it.part === 'stone-die' && it.finish === 'Polish';
+    const pitched = view === 'granite' && opts.includeShading !== false &&
+      ((face && it.part === 'stone-base') || side);
+    if (pitched && !broken.has(it.path)) broken.set(it.path,rock.pitchEdges(it.path,!face));
+    const edge=broken.get(it.path);
+    const d = edge ? edge.outline : G.toSvgD(it.path, true);
     const fill = it.tile ? `url(#${patternFor(it)})` : it.fill || 'none';
     const st = it.stroke ? ` stroke="${esc(it.stroke.color || '#000000')}" stroke-width="${n4(it.stroke.width)}"` : '';
     const did = it.id != null ? ` data-id="${esc(String(it.id))}"` : '';
@@ -136,6 +147,15 @@ function renderSvg(doc, opts = {}) {
     // Optional white lithochrome wash for proof display only. Never add a cut path.
     if (it.slot === 'frost' && it.tile && Number.isFinite(it.proofWash) && it.proofWash > 0) {
       body.push(`<path d="${d}" fill="#fff" fill-rule="evenodd" opacity="${n4(Math.min(1,it.proofWash)*it.opacity)}"${st}/>`);
+    }
+    // Draw the relief once, above any directional pitch strips.
+    if (edge && lastPiece.get(it.path)===it) {
+      if (face && !reliefReady) {
+        defs.push(`<pattern id="quarry" patternUnits="userSpaceOnUse" width="36" height="9"><image width="36" height="9" preserveAspectRatio="none" href="${rock.relief()}"/></pattern>`);
+        reliefReady=true;
+      }
+      if(face) body.push(`<path d="${d}" fill="url(#quarry)" opacity="${n4(.63*it.opacity)}"/>`);
+      body.push(`<g opacity="${n4(it.opacity)}">${edge.facets}</g>`);
     }
     if (litVase(it)) for (const id of ['turned-stone','rim-glint']) {
       body.push(`<path d="${d}" fill="url(#${id})" fill-rule="evenodd"${op}/>`);

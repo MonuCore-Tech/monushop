@@ -219,6 +219,11 @@
   });
   granitePick.addEventListener('change', () => { applyGranite(granitePick.value).catch(() => { if (MS.view === 'granite') renderGranite(); }); });
 
+  const pitchSides = document.getElementById('pitch-sides');
+  pitchSides.addEventListener('change', () => {
+    MS.setView('granite');
+  });
+  MS.on('doc', () => { pitchSides.checked = !!MS.doc?.meta?.rockPitchSides; });
   function renderGranite() {
     graniteView.innerHTML = '';
     if (!MS.granite) {
@@ -231,7 +236,7 @@
       if (missing.length && online && !busy) {
         (async () => { for (const id of missing) { try { await ensureGranite(id); } catch (e) { /* noted in the panel */ } } if (MS.view === 'granite') renderGranite(); })();
       }
-      const svgText = MS.proof().svg.renderSvg(MS.doc, { view: 'granite', granite: MS.granite, graniteFor: MS.graniteFor, title: MS.doc.meta.title });
+      const svgText = MS.proof().svg.renderSvg(MS.doc, { rockPitchSides: pitchSides.checked, view: 'granite', granite: MS.granite, graniteFor: MS.graniteFor, title: MS.doc.meta.title });
       const holder = document.createElement('div');
       holder.innerHTML = svgText.replace(/^<\?xml[^>]*>\s*/, '');
       const s = holder.querySelector('svg');

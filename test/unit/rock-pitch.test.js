@@ -1,0 +1,21 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Doc}=require('../../core/doc');
+const G=require('../../core/geom');
+const {renderSvg}=require('../../core/proof/render-svg');
+test('Rock pitch only affects granite SVG and preserves the document',()=>{
+  const doc=new Doc();
+  doc.add({type:'shape',part:'stone-die',finish:'Polish',path:G.rect(-12,0,12,24)});
+  doc.add({type:'shape',part:'stone-base',finish:'Rock Pitch',path:G.rect(-16,-6,16,0)});
+  const before=doc.serialize();
+  const opts={view:'granite',granite:{tileInches:12,finishes:{}}};
+  const regular=renderSvg(doc,opts);
+  const sides=renderSvg(doc,{...opts,rockPitchSides:true});
+  assert.match(regular,/id="quarry"/);
+  assert.notEqual(sides,regular);
+  assert.equal(sides,renderSvg(doc,{...opts,rockPitchSides:true}));
+  assert.equal(renderSvg(doc),renderSvg(doc,{rockPitchSides:true}));
+  assert.doesNotMatch(renderSvg(doc,{...opts,includeShading:false}),/quarry/);
+  assert.equal(doc.serialize(),before);
+});

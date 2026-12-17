@@ -242,7 +242,7 @@
     if (kind === 'dxf') data = MS.io().dxf.exportDxf(MS.doc);
     else if (kind === 'pdf') data = MS.proof().pdf.exportPdf(MS.doc, { ...granite, title: MS.doc.meta.title });
     else if (kind === 'jpg') data = MS.proof().raster.exportJpg(MS.doc, { ...granite, dpi: 100 });
-    else data = MS.proof().svg.renderSvg(MS.doc, { ...granite, title: MS.doc.meta.title, embedImages: true });
+    else data = MS.proof().svg.renderSvg(MS.doc, { ...granite, rockPitchSides: document.getElementById('pitch-sides').checked, title: MS.doc.meta.title, embedImages: true });
     fs.writeFileSync(file, data);
     MS.status(`Exported ${file}.`);
   }
