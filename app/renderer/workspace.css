@@ -1,0 +1,80 @@
+:root {
+  color-scheme: dark; --ink:#f0f4f5; --muted:#b8c3c5; --panel:#1c2022;
+  --line:#42494b; --field:#121617; --accent:#22e3cc; accent-color:var(--accent);
+  scrollbar-color:#565d60 transparent; scrollbar-width:thin;
+}
+body, #app, #side, #toolbar, #propbar, #statusbar, .dialog, .dialog .title, [popover] {
+  background:var(--panel); color:var(--ink); border-color:var(--line); font:13px "Segoe UI",sans-serif;
+}
+* { scrollbar-width:thin }
+button, input[type=text], input:not([type]), select, textarea, .dialog pre, .dialog .msgline,
+#pages .tab, .qe-list { background:var(--field); color:var(--ink); border-color:#535b5e; font:inherit }
+button { padding:6px 10px; background:#232829 }
+button:hover, #legend div:hover, .qe-list div:hover, .qe-list div.sel { background:#303c3e; border-color:#829597 }
+button:disabled { opacity:.55 }
+:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+button.primary, button.primary:hover, #granite-bar { background:var(--accent); color:#071918; border-color:var(--accent); font-weight:600 }
+header, header strong, nav, #statusbar { display:flex; align-items:center }
+header { gap:18px; padding:0 16px; border-bottom:1px solid var(--line); background:#171a1b }
+header strong { gap:9px; font-size:22px; letter-spacing:-.5px }
+#job { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-left:1px solid var(--line); padding-left:15px }
+#save-job { color:var(--accent); border-color:var(--accent); padding:5px 16px }
+header nav { margin-left:auto }
+nav button { border:0; border-bottom:3px solid transparent; background:none; border-radius:0; white-space:nowrap; padding:12px 18px; font-weight:500 }
+header nav button { font-size:15px; padding:14px 24px }
+nav button[aria-pressed=true] { border-color:var(--accent); color:white }
+[popover] { margin:0; inset:52px 16px auto auto; border:1px solid var(--line); border-radius:6px; padding:6px; box-shadow:0 10px 28px #0007 }
+[popover] button { display:block; width:100%; text-align:left; border:0; padding:10px }
+#propbar { gap:8px; padding:7px 12px }
+#propbar .num { width:61px }
+#pb-font { width:clamp(140px,15vw,260px) }
+#pb-view { display:none }
+#propbar .pb-group:last-child { order:-1; border-right:1px solid var(--line); padding-right:8px }
+#toolbar { width:clamp(156px,11vw,202px); padding:0 8px 14px; gap:5px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#toolbar .sep, #side h3 { text-transform:none; color:var(--ink); font-size:14px; font-weight:600; border:0; border-bottom:1px solid var(--line); padding:4px 0 6px; margin:6px 0 2px }
+#toolbar button.tool { background:#1a1e20; color:var(--ink); height:51px; gap:3px; border-color:#474e50 }
+#toolbar button.tool :is(.nm,.lbl), #toolbar button.tool.wide .wn { font-size:11px; font-weight:500; color:inherit }
+#toolbar button.tool:hover { background:#2c3638; border-color:#809393 }
+#toolbar button.tool.active, #pages .tab.active, .layer.active { background:#104743; color:#effffd; border-color:var(--accent) }
+#canvas-wrap[data-bg=dark] { --cv-bg:#292d30; --cv-grid:#353a3d; --cv-major:#454b4e; --cv-axis:#29b9b0 }
+#grid .scales { pointer-events:none; fill:#1a1e20 }
+.scales path { stroke:#adb7b9 }
+.scales text { fill:#edf1f2; text-anchor:middle; font:10px "Segoe UI",sans-serif }
+#overlay rect[stroke-dasharray], #marquee { stroke:var(--accent) }
+#side { width:clamp(354px,24vw,440px); flex:none; padding:0 12px 12px }
+#side nav { position:sticky; top:0; background:var(--panel); z-index:2; border-bottom:1px solid var(--line) }
+#side nav button { flex:1; padding:11px 5px }
+#side h3 { margin:10px 0 }
+#side select { max-width:100% }
+#legend { display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
+#legend div { white-space:pre-line; text-align:center; font-size:11px; color:var(--muted); padding:3px; border-radius:4px }
+.swatch { display:block; margin:0 auto 4px; width:36px; height:26px; border-radius:3px; border-color:#82898b }
+#granite-pick { width:100% }
+#granite-note { margin:6px 0 }
+.note, .dialog legend { color:var(--muted) }
+.dialog fieldset, .dialog .buttons { border-color:var(--line) }
+.dialog .title { font-size:16px; font-weight:600 }
+.dialog .msgline.err { background:#411f26; color:#ffced3 }
+.dialog .picker-cell { color:#172022 }
+.docker { position:static; min-width:0; width:100%; max-width:100%; max-height:none; box-shadow:none; border:0; border-bottom:1px solid var(--line); border-radius:0 }
+.docker[style*="fixed"] { width:380px; max-height:85vh; box-shadow:0 8px 28px #0008; border:1px solid var(--line) }
+.docker .title,.docker .body,.docker .buttons { padding:9px 4px }
+.docker .body { font-size:12px }
+.docker .grid2 { grid-template-columns:minmax(0,1fr) 19% minmax(0,1fr) 19%; gap:6px }
+.docker .grid2 label { text-align:left }
+.docker .grid2 :is(input[type=text],select) { min-width:0; width:100% }
+.docker .grid2 select:nth-child(4n+2):has(+ span:empty + span:empty) { grid-column:2/-1 }
+.docker .grid2 select:nth-child(4n+2) + span:empty:has(+ span:empty),.docker .grid2 select:nth-child(4n+2) + span:empty + span:empty { display:none }
+.docker .buttons { gap:4px; justify-content:flex-start }
+.docker button { font-size:12px; padding:6px }
+#statusbar { border-top:1px solid var(--line); gap:10px; font-size:12px }
+#statusbar button { padding:3px 10px }
+#pages { max-width:28vw; white-space:nowrap; overflow:auto }
+@media(max-width:1100px) {
+  header nav button { padding:12px 8px; font-size:13px }
+  header { gap:6px; padding:0 6px; flex-wrap:wrap }
+  #job { max-width:120px }
+  #propbar, #propbar .pb-group { flex-wrap:wrap }
+  #toolbar { width:146px; padding:0 4px 10px }
+  #statusbar { flex-wrap:wrap; gap:5px }
+}
