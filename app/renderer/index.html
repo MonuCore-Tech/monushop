@@ -8,6 +8,13 @@
   <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
+  <div id="splash" aria-hidden="true"><strong><svg width="42" height="28" viewBox="0 0 42 28"><path fill="#16e5cd" d="M0 26 13 2l14 24h-7L13 14 7 26zm21-14L28 2l14 24h-7l-7-13-4 5z"/></svg> MonuDraft</strong><small>MONUMENT DESIGN &amp; STENCIL CUTTING</small></div>
+  <style>
+  #splash{position:fixed;inset:0;background:#121b20;z-index:100;display:grid;place-content:center;justify-items:center;gap:12px;pointer-events:none;animation:dismiss .24s .65s both}
+  #splash strong{font:600 38px "Segoe UI",sans-serif;color:white}#splash small{letter-spacing:2px;color:#16e5cd}
+  @keyframes dismiss{to{opacity:0;visibility:hidden}}
+  @media(prefers-reduced-motion:reduce){#splash{display:none}}
+  </style>
   <div id="app">
     <header>
       <strong><svg width="42" height="28" viewBox="0 0 42 28"><path fill="#16e5cd" d="M0 26 13 2l14 24h-7L13 14 7 26zm21-14L28 2l14 24h-7l-7-13-4 5z"/></svg>MonuDraft</strong>

@@ -14,7 +14,10 @@
     "dist:win": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dir",
     "release:win": "electron-builder --win nsis --x64 --publish always",
-    "app-test": "node scripts/app-test.js"
+    "app-test": "node scripts/app-test.js",
+    "brand:win": "powershell.exe -NoProfile -File scripts/draft-brand.ps1",
+    "prerelease:win": "npm run brand:win",
+    "predist:win": "npm run brand:win"
   },
   "dependencies": {
     "clipper-lib": "6.4.2",
@@ -49,7 +52,7 @@
       "target": [
         "nsis"
       ],
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "icon": "build/icon.ico"
     },
     "nsis": {
@@ -77,6 +80,10 @@
       "icon": "build/icon.png"
     },
     "fileAssociations": [
+      {
+        "ext": "monudraft",
+        "name": "MonuDraft job"
+      },
       {
         "ext": "monushop",
         "name": "MonuDraft job"

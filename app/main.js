@@ -19,7 +19,7 @@ try { ({ autoUpdater } = require('electron-updater')); } catch (e) { autoUpdater
 let pendingInstall = false;
 let manualCheck = false;
 function setupUpdater() {
-  if (!autoUpdater || SMOKE || !app.isPackaged) return;
+  if (PREVIEW || !autoUpdater || SMOKE || !app.isPackaged) return;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on('update-available', async (info) => {
@@ -50,7 +50,7 @@ function setupUpdater() {
   });
 }
 function checkForUpdates(manual) {
-  if (!autoUpdater || !app.isPackaged) {
+  if (PREVIEW || !autoUpdater || !app.isPackaged) {
     if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Updates', message: 'Updates work in the installed program (not when run from source).', noLink: true });
     return;
   }
@@ -60,6 +60,7 @@ function checkForUpdates(manual) {
 
 const appRoot = path.join(__dirname, '..');
 const core = require(path.join(appRoot, 'core'));
+const PREVIEW = app.getName() === 'MonuDraftPreview' || app.getVersion().includes('-preview.');
 const SMOKE = process.argv.includes('--smoke');
 
 let win = null;
@@ -71,7 +72,7 @@ let recent = [];
 const profileOverride = process.env.MONUDRAFT_USER_DATA || process.env.MONUSHOP_USER_DATA;
 const oldProfile = path.join(app.getPath('appData'), 'MonuShop');
 if (profileOverride) app.setPath('userData', profileOverride);
-else if (!SMOKE && fs.existsSync(oldProfile)) app.setPath('userData', oldProfile);
+else if (!PREVIEW && !SMOKE && fs.existsSync(oldProfile)) app.setPath('userData', oldProfile);
 
 if (SMOKE) {
   app.disableHardwareAcceleration();
