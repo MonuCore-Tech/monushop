@@ -99,7 +99,7 @@ function renderSvg(doc, opts = {}) {
   const { items, box } = drawItems(doc, opts);
   const fr = frame(box, margin);
   const defs = [];
-  const litVase = it => opts.includeShading !== false && it.part === 'art-vase' && it.slot === 'polish' && it.tile;
+  const litVase = it => opts.includeShading !== false && (it.part === 'art-vase' || it.part === 'stone-vase') && it.slot === 'polish' && it.tile;
   if (items.some(litVase)) defs.push(render.vaseLighting());
   const patIds = new Map();
   // one pattern per (image, size, angle, offset, strip); a pitch strip's pattern is one strip deep, so it
