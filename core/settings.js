@@ -32,7 +32,7 @@ const DEFAULTS = {
   },
   shapeBuilder: null, // last saved Stone Builder settings
   insertDesign: { setFinishes: true, lastSearch: '' },
-  canvasColor: 'blue', // work-area colour: blue | green | dark | tan | gray
+  canvasColor: 'dark', // work-area colour: blue | green | dark | tan | gray
   showEdges: true, // thin dark edge around every piece on screen (never in proofs or cut files)
   autosaveMinutes: 2, // 0 = off
   checkForUpdates: true, // quiet check of the public Releases page shortly after start-up
