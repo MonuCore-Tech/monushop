@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const G = require('../geom');
+const render = require('../monu-render');
 const GR = require('./granite');
 
 // Live lettering style -> finish when the text object carries no finish of its own
@@ -43,7 +44,7 @@ function drawItems(doc, opts = {}) {
       finish = finish || STYLE_FINISH[o.style] || 'Black';
       fill = doc.fillOf({ ...o, finish }) || '#000000';
     } else fill = doc.fillOf(o);
-    const item = { kind: 'path', id: o.id, path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
+    const item = { kind: 'path', id: o.id, proofWash: o.proofWash, path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
     let strips = [];
     // the piece's own granite when it has one and it is on this computer, else the job's
     const g = (o.granite && typeof opts.graniteFor === 'function' && opts.graniteFor(o.granite)) || granite;
@@ -53,7 +54,7 @@ function drawItems(doc, opts = {}) {
       if (slot && granite.finishes[slot]) {
         // the piece's own grain direction and offset (banded stones run different ways on different pieces)
         const off = Array.isArray(o.grainOffset) ? o.grainOffset : [0, 0];
-        Object.assign(item, { slot, tile: granite.finishes[slot], tw: granite.tileInches, th: granite.tileInches, angle: +o.grainAngle || 0, ox: +off[0] || 0, oy: +off[1] || 0, repeat: null });
+        Object.assign(item, { slot, tile: granite.finishes[slot], ...render.physicalTile(granite), angle: +o.grainAngle || 0, ox: +off[0] || 0, oy: +off[1] || 0, repeat: null });
       }
       if (finish === 'Rock Pitch') {
         strips = GR.pitchStrips(granite, G.bbox(p)).map((st) => ({ ...item, ...st, angle: 0, stroke: null }));
@@ -98,6 +99,8 @@ function renderSvg(doc, opts = {}) {
   const { items, box } = drawItems(doc, opts);
   const fr = frame(box, margin);
   const defs = [];
+  const litVase = it => opts.includeShading !== false && it.part === 'art-vase' && it.slot === 'polish' && it.tile;
+  if (items.some(litVase)) defs.push(render.vaseLighting());
   const patIds = new Map();
   // one pattern per (image, size, angle, offset, strip); a pitch strip's pattern is one strip deep, so it
   // repeats along its edge only
@@ -130,6 +133,13 @@ function renderSvg(doc, opts = {}) {
     const st = it.stroke ? ` stroke="${esc(it.stroke.color || '#000000')}" stroke-width="${n4(it.stroke.width)}"` : '';
     const did = it.id != null ? ` data-id="${esc(String(it.id))}"` : '';
     body.push(`<path${did} d="${d}" fill="${esc(fill)}" fill-rule="evenodd"${st}${op}/>`);
+    // Optional white lithochrome wash for proof display only. Never add a cut path.
+    if (it.slot === 'frost' && it.tile && Number.isFinite(it.proofWash) && it.proofWash > 0) {
+      body.push(`<path d="${d}" fill="#fff" fill-rule="evenodd" opacity="${n4(Math.min(1,it.proofWash)*it.opacity)}"${st}/>`);
+    }
+    if (litVase(it)) for (const id of ['turned-stone','rim-glint']) {
+      body.push(`<path d="${d}" fill="url(#${id})" fill-rule="evenodd"${op}/>`);
+    }
   }
   const ppi = opts.pxPerInch || 96;
   const out = [

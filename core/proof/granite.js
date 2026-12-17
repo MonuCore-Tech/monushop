@@ -7,7 +7,7 @@
 // h runs along the top edge of a base; v runs down a pitched side. They load as the pitchH / pitchV slots.
 const fs = require('fs');
 const path = require('path');
-const F = require('../finish');
+const render = require('../monu-render');
 
 const SLOTS = ['polish', 'frost', 'rough', 'starburst', 'pitchH', 'pitchV'];
 const PITCH = { h: 'pitchH', v: 'pitchV' };
@@ -20,11 +20,7 @@ const IMAGE_EXT = /\.(jpe?g|png)$/i;
  * @param {object} [granite] when given, Starburst falls back to 'rough' if the granite has no starburst image
  */
 function finishSlot(finishName, granite) {
-  const f = F.finishByName(finishName);
-  if (!f || !f.granite) return null;
-  let slot = f.granite;
-  if (slot === 'starburst' && granite && !(granite.finishes && granite.finishes.starburst)) slot = 'rough';
-  return slot;
+  return render.slot(finishName, granite && granite.finishes, true);
 }
 
 /** Problems with one granite record (empty array = good). */
@@ -80,6 +76,11 @@ function loadGraniteLibrary(folder) {
       pitch[slot] = { w, h };
     }
     const g = { id: ent.name, name: spec.name || ent.name, tileInches: Number(spec.tileInches), finishes, pitch, folder: dir };
+    if (render.physicalTile({...spec, tileInches:null})) {
+      g.textureWidthIn = spec.textureWidthIn;
+      g.textureHeightIn = spec.textureHeightIn;
+      if (!(g.tileInches > 0)) g.tileInches = g.textureWidthIn;
+    }
     const problems = validateGranite(g);
     if (problems.length) {
       errors.push(...problems.map((p) => `${ent.name}: ${p}`));

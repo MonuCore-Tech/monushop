@@ -1,0 +1,30 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const lib=require('../../core/monu-render');
+const {Doc}=require('../../core/doc');
+const G=require('../../core/geom');
+const {renderSvg,drawItems}=require('../../core/proof/render-svg');
+test('MonuDraw physical texture sizes ignore zoom, including mirrored objects',()=>{
+  const input={textureWidthIn:24,textureHeightIn:6,sourceWidthPx:800,sourceHeightPx:400,pixelsPerInch:100,scaleX:-2,scaleY:3};
+  const x=lib.graniteTexturePatternTransform(input);
+  assert.deepEqual(x,{fromInches:true,densityX:3,densityY:1.5,a:1.5,d:.5,tileWidthIn:24,tileHeightIn:6});
+  assert.deepEqual(x,lib.graniteTexturePatternTransform({...input,zoom:6}));
+  assert.deepEqual(lib.physicalTile({textureWidthIn:24,tileInches:12}),{tw:12,th:12});
+  assert.equal(lib.slot('Black'), 'polish');
+  assert.equal(lib.slot('Black',{},true),null);
+  assert.equal(lib.slot('Rock Pitch'),'rough');
+});
+test('Granite proof lighting never changes the document or finish map',()=>{
+  const doc=new Doc();
+  doc.add({type:'shape',path:G.rect(0,0,4,10),finish:'Polish',part:'art-vase'});
+  doc.add({type:'shape',path:G.rect(6,1,8,9),finish:'Frost',proofWash:.4});
+  const before=doc.serialize();
+  const opts={view:'granite',granite:{textureWidthIn:15,textureHeightIn:9,finishes:{polish:'p.jpg',frost:'f.jpg'}}};
+  const {items}=drawItems(doc,opts);
+  assert.deepEqual(items.map(i=>[i.tw,i.th]),[[15,9],[15,9]]);
+  assert.match(renderSvg(doc,opts),/rim-glint/);
+  assert.doesNotMatch(renderSvg(doc,{...opts,includeShading:false}),/rim-glint/);
+  assert.doesNotMatch(renderSvg(doc),/rim-glint|opacity="0.4"/);
+  assert.equal(doc.serialize(),before);
+});
