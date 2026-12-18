@@ -554,16 +554,20 @@
   reg('connector', () => {
     const CH = T.chamfer;
     const D = CH.dialogValues(MS.doc, MS.sel, 'connector', MS.presets().connector || {}); // the stone's own connector, else the preset
-    const inset = num(D.inset), depth = num(D.depth);
-    const read = () => { const r = { inset: inset.get(), depth: depth.get() }; if (!(r.inset >= 0) || !(r.depth > 0)) throw new Error('Inset and depth need numbers in inches.'); return r; };
+    const inset=num(D.inset), drop=num(D.drop), thickness=num(D.thickness), hardLine=num(D.hardLine);
+    const read = () => {
+      const r={inset:inset.get(),drop:drop.get(),thickness:thickness.get(),hardLine:hardLine.get()};
+      if (!Object.values(r).every(x=>Number.isFinite(x)&&x>0)) throw new Error('Enter positive dimensions in inches.');
+      return r;
+    };
     return modal({
       title: 'Frosted Connector', name: 'connector',
-      body: el('div', {}, el('div', { class: 'note' }, 'Select the die. A Frost band follows the top, in from each side, with a flat bottom below the lower shoulder. It is cut with the stencil.'),
-        grid([['Inset from sides', inset, 'Depth below shoulder', depth]])),
+      body: el('div', {}, el('div', { class: 'note' }, 'Both edges follow the die top. Measure to the frost. The hard line cuts around the outside.'),
+        grid([['Side inset', inset, 'Drop from top', drop], ['Frost thickness', thickness, 'Hard line', hardLine]])),
       buttons: [
         { label: 'Save as preset', close: false, onClick: (d) => { MS.settings.presets.connector = read(); MS.saveSettings(); d.msg('Saved as the preset.'); } },
         { label: 'Cancel' },
-        { label: 'Apply', primary: true, onClick: () => { const r = read(); const die = CH.findDie(MS.doc, MS.sel); if (!die) throw new Error('Select the die first.'); const o = MS.doc.transaction('Frosted Connector', () => CH.applyConnector(MS.doc, die, r)); MS.select([o.id]); const b = MS.doc.bbox(o); MS.status(`Frosted connector built: ${MS.fmt(b.w)} x ${MS.fmt(b.h)} in.`); } },
+        { label: 'Apply', primary: true, onClick: () => { const r = read(); const die = CH.findDie(MS.doc, MS.sel); if (!die) throw new Error('Select the die first.'); const o = MS.doc.transaction('Frosted Connector', () => CH.applyConnector(MS.doc, die, r)); MS.select([o.id]); const b = MS.doc.bbox(o); MS.status(`Connector: ${MS.fmt(b.w)} in wide, ${MS.fmt(r.thickness)} in frost, ${MS.fmt(r.hardLine)} in hard line.`); } },
       ],
     });
   });
