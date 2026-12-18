@@ -64,7 +64,7 @@ test('C-3 Chamfer / connector: chamfer faces never reach the cut file (the conne
   assert.ok(d.objects.some((o) => o.part === 'shade-face'));
   core.cut.prep.plotPage(d);
   assert.equal(d.objects.filter((o) => (o.part || '').startsWith('shade-')).length, 0, 'plot page has no proof shading');
-  assert.equal(d.objects.filter((o) => o.part === 'panel-connector').length, 1, 'connector stays on the plot page');
+  assert.equal(d.objects.filter((o) => o.part === 'panel-connector').length, 2, 'both connector contours stay on the plot page');
   // and even straight from the design page the cut file skips them
   d.setPage(0);
   const paths = core.cut.hpgl.collectCutPaths(d);
