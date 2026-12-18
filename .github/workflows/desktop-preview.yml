@@ -1,7 +1,7 @@
 name: MonuDraft desktop preview
 on:
   push:
-    branches: ['release/monudraft-0.4.1']
+    branches: ['release/monudraft-0.4.2']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run unit
-      - run: npm version 0.4.1 --no-git-tag-version --allow-same-version
+      - run: npm version 0.4.2 --no-git-tag-version --allow-same-version
       - if: runner.os == 'Windows'
         run: npm run dist:win -- --publish never
       - if: runner.os == 'macOS'
@@ -31,8 +31,8 @@ jobs:
           mkdir image
           mv "$app" image/
           ln -s /Applications image/Applications
-          hdiutil create -volname MonuDraft -srcfolder image -format UDZO dist/MonuDraft-0.4.1.dmg
-          hdiutil verify dist/MonuDraft-0.4.1.dmg
+          hdiutil create -volname MonuDraft -srcfolder image -format UDZO dist/MonuDraft-0.4.2.dmg
+          hdiutil verify dist/MonuDraft-0.4.2.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}
@@ -54,4 +54,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum *.exe *.dmg > SHA256SUMS.txt
-          gh release create v0.4.1 --target "$GITHUB_SHA" --prerelease --title 'MonuDraft 0.4.1 preview' --notes 'Granite preview uses actual pitch photographs for the die sides and base. Windows x64 and universal Mac preview. No verified publisher signature or Apple notarization. Test with copies of jobs before production use.' MonuDraft-Setup-0.4.1.exe MonuDraft-0.4.1.dmg SHA256SUMS.txt
+          gh release create v0.4.2 --target "$GITHUB_SHA" --prerelease --title 'MonuDraft 0.4.2 preview' --notes 'Adjustable curved frosted connector with separate hard line. Reapply Connector on existing caps. Windows x64 and universal Mac preview. No verified publisher signature or Apple notarization. Test with copies of jobs before production use.' MonuDraft-Setup-0.4.2.exe MonuDraft-0.4.2.dmg SHA256SUMS.txt
