@@ -1,0 +1,57 @@
+name: MonuDraft desktop preview
+on:
+  push:
+    branches: ['release/monudraft-0.4.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run unit
+      - run: npm version 0.4.0 --no-git-tag-version --allow-same-version
+      - if: runner.os == 'Windows'
+        run: npm run dist:win -- --publish never
+      - if: runner.os == 'macOS'
+        run: |
+          npx electron-builder --mac dir --universal --publish never
+          app="dist/mac-universal/MonuDraft.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir image
+          mv "$app" image/
+          ln -s /Applications image/Applications
+          hdiutil create -volname MonuDraft -srcfolder image -format UDZO dist/MonuDraft-0.4.0.dmg
+          hdiutil verify dist/MonuDraft-0.4.0.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.dmg
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum *.exe *.dmg > SHA256SUMS.txt
+          gh release create v0.4.0 --target "$GITHUB_SHA" --prerelease --title 'MonuDraft 0.4.0 preview' --notes 'Windows x64 and universal Mac preview. No verified publisher signature or Apple notarization. Test with copies of jobs before production use.' MonuDraft-Setup-0.4.0.exe MonuDraft-0.4.0.dmg SHA256SUMS.txt
