@@ -60,6 +60,18 @@ function drawItems(doc, opts = {}) {
       if (finish === 'Rock Pitch') {
         strips = GR.pitchStrips(granite, G.bbox(p)).map((st) => ({ ...item, ...st, angle: 0, stroke: null }));
       }
+      // Crop the outer edges of the vertical photograph, leaving the polished face intact.
+      if (includeShading && (opts.rockPitchSides ?? doc.meta?.rockPitchSides) &&
+          part === 'stone-die' && finish === 'Polish' && granite.finishes.pitchV && granite.pitch?.pitchV) {
+        const b = G.bbox(p), {w, h} = granite.pitch.pitchV;
+        const band = Math.min(.55, b.w / 10, w);
+        if (band > 0 && h > 0 && rock.pitchEdges(p,true)) {
+          strips = [b.x0 + band - w, b.x1 - band].map(ox => ({
+            ...item, slot:'pitchV', tile:granite.finishes.pitchV, tw:w, th:h,
+            ox, oy:b.y1, repeat:'y', angle:0, stroke:null
+          }));
+        }
+      }
     }
     items.push(item, ...strips);
   }
@@ -150,11 +162,12 @@ function renderSvg(doc, opts = {}) {
     }
     // Draw the relief once, above any directional pitch strips.
     if (edge && lastPiece.get(it.path)===it) {
-      if (face && !reliefReady) {
+      const fallback = face && !it.tile;
+      if (fallback && !reliefReady) {
         defs.push(`<pattern id="quarry" patternUnits="userSpaceOnUse" width="36" height="9"><image width="36" height="9" preserveAspectRatio="none" href="${rock.relief()}"/></pattern>`);
         reliefReady=true;
       }
-      if(face) body.push(`<path d="${d}" fill="url(#quarry)" opacity="${n4(.63*it.opacity)}"/>`);
+      if(fallback) body.push(`<path d="${d}" fill="url(#quarry)" opacity="${n4(.63*it.opacity)}"/>`);
       body.push(`<g opacity="${n4(it.opacity)}">${edge.facets}</g>`);
     }
     if (litVase(it)) for (const id of ['turned-stone','rim-glint']) {
