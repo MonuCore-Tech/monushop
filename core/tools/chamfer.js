@@ -5,7 +5,7 @@
 const G = require('../geom');
 
 const CHAMFER_DEFAULT = { cutIn: 1, runTop: 6, runSide: 6, corners: 'Both', light: 'Left', seeThrough: 50 };
-const CONNECTOR_DEFAULT = { inset: 2, depth: 1 };
+const CONNECTOR_DEFAULT = { inset: 2, drop: 3, thickness: 0.75, hardLine: 0.09 };
 
 function ownerKey(die) { return die.stoneId != null ? `stone ${die.stoneId}` : `shape ${die.id}`; }
 
@@ -84,7 +84,39 @@ function applyConnector(doc, die, recipe) {
   return doc.transaction('Frosted Connector', () => connectorInner(doc, doc.get(die.id) || die, recipe));
 }
 function connectorInner(doc, die, recipe) {
-  const r = { ...CONNECTOR_DEFAULT, ...(recipe || {}) };
+  // Preserve pre-0.4.2 cap geometry on automatic rebuilds of saved jobs.
+  if (recipe?.depth != null && recipe.drop == null) return legacyCap(doc,die,recipe);
+  const r = { ...CONNECTOR_DEFAULT, ...recipe };
+  const {inset,drop,thickness,hardLine} = r;
+  if (![inset,drop,thickness,hardLine].every(Number.isFinite) ||
+      inset < hardLine || drop < hardLine || thickness <= 0 || hardLine <= 0)
+    throw new Error('Use positive dimensions and leave room for the hard line at the top and sides.');
+  const b = G.bbox(die.path), left=b.x0+inset, right=b.x1-inset;
+  if (right-left < 1) throw new Error('Reduce the side inset to leave at least one inch of frost.');
+  // Use every break in the flattened outline so the crown, shoulders and peaks match exactly.
+  const xs = new Set([left,right]);
+  for (const poly of G.flatten(die.path)) for (const [x] of poly.pts)
+    if (x>left && x<right) xs.add(x);
+  const top = [...xs].sort((a,b)=>a-b).map(x=>{
+    const y=G.topAt(die.path,x);
+    if (y==null) throw new Error('The connector must fit on one continuous die face.');
+    return [x,y-drop];
+  });
+  const band=G.polygon([...top,...top.slice().reverse().map(([x,y])=>[x,y-thickness])]);
+  const outer=G.offset(band,hardLine);
+  if (outer.length!==1 || G.area(G.difference(outer,die.path))>.00001)
+    throw new Error('The connector extends outside the die. Adjust its drop, inset or thickness.');
+  const key=ownerKey(die);
+  doc.remove(doc.find(o=>o.part==='panel-connector' && o.owner===key).map(o=>o.id));
+  const common={type:'shape',part:'panel-connector',stoneId:die.stoneId,owner:key};
+  // Two nested closed cuts. The frost covers the center of the black silhouette.
+  const line=doc.add({...common,path:outer,finish:'Black',finishId:'0',name:'Connector hard line'}, {front:die.id});
+  const frost=doc.add({...common,path:band,finish:'Frost',finishId:'4',recipe:r,name:'Frosted connector'}, {front:line.id});
+  doc.group([line.id,frost.id],'Frosted connector');
+  return frost;
+}
+function legacyCap(doc, die, recipe) {
+  const r = { inset:2, depth:1, ...recipe };
   const b = G.bbox(die.path);
   if (b.w - 2 * r.inset < 1) throw new Error(`The die is too narrow for a connector ${r.inset} in in from each side.`);
   const key = ownerKey(die);
