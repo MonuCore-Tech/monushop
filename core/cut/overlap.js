@@ -72,7 +72,8 @@ function doubledLength(polys, tol = SAME_TOL, step = 0.005) {
  * Each line cut once: paths are taken biggest first; any stretch that runs over a line already kept is
  * dropped. A path that loses nothing stays closed; one that loses a stretch comes back as open runs.
  */
-function cutOnce(polys, tol = SAME_TOL, step = 0.01) {
+// Sample at the 0.003 inch overlap tolerance so short shared runs are not skipped.
+function cutOnce(polys, tol = SAME_TOL, step = SAME_TOL) {
   const grid = new SegGrid(tol);
   const order = polys.map((p, i) => ({ p, i, size: p.closed ? polyArea(p.pts) : 0, len: polyLen(p) }))
     .sort((a, b) => (b.p.closed - a.p.closed) || b.size - a.size || b.len - a.len || a.i - b.i);
