@@ -1,0 +1,38 @@
+name: Mac desktop validation
+on:
+  push:
+    branches: [qa/forge-mac-042]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate shipped DMG and run isolated self-test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url=https://github.com/MonuCore-Tech/monushop/releases/download/v0.4.2
+          file=MonuDraft-0.4.2.dmg
+          curl -fsSL --retry 3 "$url/$file" -o "$file"
+          curl -fsSL --retry 3 "$url/SHA256SUMS.txt" | grep -F "$file" | shasum -a 256 -c -
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/disk" "$file"
+          ditto disk/MonuDraft.app MonuDraft.app
+          hdiutil detach "$RUNNER_TEMP/disk"
+          codesign --verify --deep --strict MonuDraft.app
+          lipo -archs MonuDraft.app/Contents/MacOS/MonuDraft
+          export MONUSHOP_SMOKE_OUT="$RUNNER_TEMP/result.json"
+          MonuDraft.app/Contents/MacOS/MonuDraft --smoke || { cat result.json; exit 1; }
+          cat result.json
+      - if: always()
+        run: npm ci
+      - if: always()
+        run: npm run unit
+      - if: always()
+        run: node --test --test-concurrency=2 --test-timeout=180000 test/app/*.test.mjs
