@@ -77,7 +77,7 @@
     return null;
   }
   const downloadDir = () => path.join(MS.userData || MS.os.tmpdir(), 'granites');
-  function progress(frac) { barBox.classList.toggle('hidden', frac == null); bar.style.width = `${Math.round((frac || 0) * 100)}%`; }
+  function progress(frac) { getBtn.disabled = Boolean(busy); barBox.classList.toggle('hidden', frac == null); bar.style.width = `${Math.round((frac || 0) * 100)}%`; }
   function readLocal() {
     const own = ownFolder();
     const folder = own || downloadDir();
@@ -194,6 +194,7 @@
     if (MS.view === 'granite') renderGranite();
   }
   MS.ipc.on('granites:progress', (e, p) => {
+    if (!busy) return; // A late progress event must not overwrite the completion notice.
     if (p.files) { progress(p.done / p.total); return; }
     progress(p.total ? p.done / p.total : 0);
     graniteNote.textContent = `Downloading granites: ${p.done} of ${p.total}${p.name ? ` (${p.name})` : ''}...${p.failed ? ` ${p.failed} failed.` : ''}`;
