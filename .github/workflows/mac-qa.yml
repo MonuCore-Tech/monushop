@@ -34,5 +34,20 @@ jobs:
         run: npm ci
       - if: always()
         run: npm run unit
-      - if: always()
-        run: node --test --test-concurrency=2 --test-timeout=180000 test/app/*.test.mjs
+  editor:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["00 12", "01 02 03 05 06 07", "08 10 11", "09"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          files=()
+          for group in ${{ matrix.group }}; do files+=(test/app/"$group"-*.test.mjs); done
+          node --test --test-concurrency=2 --test-timeout=180000 "${files[@]}"
