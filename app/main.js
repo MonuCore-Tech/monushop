@@ -158,6 +158,9 @@ function buildMenu() {
 }
 
 function createWindow() {
+  // On macOS, Dock activation creates a fresh window after the last one closed.
+  // Consent to close the old window must never carry over to a new document.
+  allowClose = false;
   win = new BrowserWindow({
     width: 1400, height: 900, title: 'MonuDraft', show: !SMOKE,
     icon: path.join(appRoot, 'build', 'icon.png'),
