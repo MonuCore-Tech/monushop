@@ -224,9 +224,9 @@ test('G-15 Corner Bevel and Frosted Connector re-open on the stone\'s own settin
     await app.clickDie(); await app.tool('CB');
     assert.equal(await app.dialog('Corner Bevel').locator('label:text-is("Cut-in") + input').inputValue(), '2');
     await app.press('Corner Bevel', 'Cancel');
-    await app.clickDie(); await app.tool('FC'); await app.fill('Frosted Connector', 'Inset from sides', '3'); await app.press('Frosted Connector', 'Apply');
+    await app.clickDie(); await app.tool('FC'); await app.fill('Frosted Connector', 'Side inset', '2.5'); await app.press('Frosted Connector', 'Apply');
     await app.clickDie(); await app.tool('FC');
-    assert.equal(await app.dialog('Frosted Connector').locator('label:text-is("Inset from sides") + input').inputValue(), '3');
+    assert.equal(await app.dialog('Frosted Connector').locator('label:text-is("Side inset") + input').inputValue(), '2.5');
   });
 });
 
