@@ -1,0 +1,55 @@
+name: Publish verified Windows update 0.4.2
+on:
+  push:
+    branches: ['release/promote-windows-0.4.2']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify original installer and prepare Windows feed
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = MonuCore-Tech/monushop
+          gh release view v0.4.2 --json assets,isDraft,createdAt > release.json
+          jq -e '.isDraft == false' release.json
+          file=MonuDraft-Setup-0.4.2.exe
+          gh release download v0.4.2 -p "$file" -p SHA256SUMS.txt
+          grep -F "  $file" SHA256SUMS.txt | sha256sum -c -
+          test "sha256:$(sha256sum "$file" | cut -d' ' -f1)" = "$(jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest' release.json)"
+          hash=$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)
+          size=$(stat -c %s "$file")
+          cat > latest.yml <<EOF
+          version: 0.4.2
+          files:
+            - url: $file
+              sha512: $hash
+              size: $size
+          path: $file
+          sha512: $hash
+          releaseDate: '$(jq -r .createdAt release.json)'
+          EOF
+          cat latest.yml
+          if jq -e '.assets[]|select(.name=="latest.yml")' release.json >/dev/null; then
+            gh release download v0.4.2 -p latest.yml -D existing
+            cmp existing/latest.yml latest.yml
+          else
+            gh release upload v0.4.2 latest.yml
+          fi
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.4.2/latest.yml" | cmp latest.yml -
+      - name: Promote release and confirm public update
+        run: |
+          set -euo pipefail
+          gh release edit v0.4.2 --prerelease=false --latest --title 'MonuDraft 0.4.2' --notes 'Windows x64 and universal Mac. Includes photographic rock pitch and an adjustable frosted connector with a separate hard line. Reapply Connector to replace an old cap. Save work before updating. No verified publisher signature or Apple notarization. Test with copies of jobs before production use.'
+          for i in {1..10}; do
+            if curl -fsSL "https://github.com/$GH_REPO/releases/latest/download/latest.yml" | cmp latest.yml - && test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v0.4.2; then
+              echo "Confirmed public latest.yml and GitHub latest release"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1
