@@ -35,6 +35,7 @@ export async function launch(opts = {}) {
   const ea = await electron.launch({ executablePath: require('electron'), args: [ROOT], cwd: ROOT, env, timeout: 60000 });
   const proc = ea.process();
   const w = await ea.firstWindow();
+  w.setDefaultTimeout(10000);
   const errors = [];
   w.on('pageerror', (e) => errors.push(e.message));
   w.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -64,7 +65,7 @@ function makeApp(ea, w, info) {
       await b.click(mods ? { modifiers: mods } : undefined);
       await w.waitForTimeout(250);
     },
-    async topButton(text) { await w.locator(`#propbar button:text-is("${text}")`).click(); await w.waitForTimeout(250); },
+    async topButton(text) { const id = { Fit:'#pb-fit', 'Granite view':'#preview', 'Finish map':'#design' }[text]; await w.locator(id || `#propbar button:text-is("${text}")`).click(); await w.waitForTimeout(250); },
     async menu(cmd) { await w.evaluate((c) => window.MS.cmd(c), cmd); await w.waitForTimeout(250); }, // what a menu item sends
     status: () => w.locator('#status-msg').textContent(),
     // ---- dialogs ----
