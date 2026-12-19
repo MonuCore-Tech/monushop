@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ["00 12", "01 02 03 05 06 07", "08 10 11", "09"]
+        group: ["00 12", "01", "02 03 05 06 07", "08 10 11", "09"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
