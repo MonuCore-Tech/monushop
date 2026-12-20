@@ -45,7 +45,7 @@ function drawItems(doc, opts = {}) {
       finish = finish || STYLE_FINISH[o.style] || 'Black';
       fill = doc.fillOf({ ...o, finish }) || '#000000';
     } else fill = doc.fillOf(o);
-    const item = { kind: 'path', id: o.id, proofWash: o.proofWash, path: p, fill, finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
+    const item = { kind: 'path', id: o.id, proofWash: o.proofWash, path: p, fill, fillRule:o.type==='text'?require('../text').fillRule(o):'evenodd', finish, opacity, stroke: o.type === 'shape' && o.stroke && o.stroke.width > 0 ? o.stroke : null, slot: null, tile: null, part };
     let strips = [];
     // the piece's own granite when it has one and it is on this computer, else the job's
     const g = (o.granite && typeof opts.graniteFor === 'function' && opts.graniteFor(o.granite)) || granite;
@@ -155,10 +155,10 @@ function renderSvg(doc, opts = {}) {
     const fill = it.tile ? `url(#${patternFor(it)})` : it.fill || 'none';
     const st = it.stroke ? ` stroke="${esc(it.stroke.color || '#000000')}" stroke-width="${n4(it.stroke.width)}"` : '';
     const did = it.id != null ? ` data-id="${esc(String(it.id))}"` : '';
-    body.push(`<path${did} d="${d}" fill="${esc(fill)}" fill-rule="evenodd"${st}${op}/>`);
+    body.push(`<path${did} d="${d}" fill="${esc(fill)}" fill-rule="${it.fillRule||'evenodd'}"${st}${op}/>`);
     // Optional white lithochrome wash for proof display only. Never add a cut path.
     if (it.slot === 'frost' && it.tile && Number.isFinite(it.proofWash) && it.proofWash > 0) {
-      body.push(`<path d="${d}" fill="#fff" fill-rule="evenodd" opacity="${n4(Math.min(1,it.proofWash)*it.opacity)}"${st}/>`);
+      body.push(`<path d="${d}" fill="#fff" fill-rule="${it.fillRule||'evenodd'}" opacity="${n4(Math.min(1,it.proofWash)*it.opacity)}"${st}/>`);
     }
     // Draw the relief once, above any directional pitch strips.
     if (edge && lastPiece.get(it.path)===it) {
@@ -171,7 +171,7 @@ function renderSvg(doc, opts = {}) {
       body.push(`<g opacity="${n4(it.opacity)}">${edge.facets}</g>`);
     }
     if (litVase(it)) for (const id of ['turned-stone','rim-glint']) {
-      body.push(`<path d="${d}" fill="url(#${id})" fill-rule="evenodd"${op}/>`);
+      body.push(`<path d="${d}" fill="url(#${id})" fill-rule="${it.fillRule||'evenodd'}"${op}/>`);
     }
   }
   const ppi = opts.pxPerInch || 96;

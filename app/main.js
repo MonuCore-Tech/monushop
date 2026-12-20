@@ -19,7 +19,7 @@ try { ({ autoUpdater } = require('electron-updater')); } catch (e) { autoUpdater
 let pendingInstall = false;
 let manualCheck = false;
 function setupUpdater() {
-  if (PREVIEW || !autoUpdater || SMOKE || !app.isPackaged) return;
+  if (process.platform === 'darwin' || PREVIEW || !autoUpdater || SMOKE || !app.isPackaged) return;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on('update-available', async (info) => {
@@ -50,8 +50,8 @@ function setupUpdater() {
   });
 }
 function checkForUpdates(manual) {
-  if (PREVIEW || !autoUpdater || !app.isPackaged) {
-    if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Updates', message: 'Updates work in the installed program (not when run from source).', noLink: true });
+  if (process.platform === 'darwin' || PREVIEW || !autoUpdater || !app.isPackaged) {
+    if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Updates', message: process.platform === 'darwin' ? 'Download Mac updates from monudraft.com. Save your work and quit before replacing the app.' : 'Updates work in the installed program (not when run from source).', noLink: true });
     return;
   }
   manualCheck = !!manual;
@@ -179,6 +179,7 @@ function buildMenu() {
 }
 
 function createWindow() {
+  allowClose = false;
   win = new BrowserWindow({
     width: 1400, height: 900, title: 'MonuDraft', show: !SMOKE,
     icon: path.join(appRoot, 'build', 'icon.png'),
@@ -292,3 +293,4 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' || SMOKE) app.quit(); });
+

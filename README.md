@@ -77,6 +77,12 @@ test/               acceptance suite, unit tests, our own stand-in test art
 scripts/            test runner, icon maker
 ```
 
+## MonuFont Studio drafts (.mnfnt)
+
+Download a draft from [MonuFont.com](https://monufont.com/) and choose **File > Import MonuFont (.mnfnt)** (or **Import font...** beside the Font picker). It installs a revision in this computer's MonuDraft profile and becomes available in the Font picker; the original file is not changed. Use uppercase A and spaces only: the current Studio format is a single-glyph polygon prototype, not a complete alphabet, OTF/TTF, or a certified engraving font. Missing characters are rejected rather than substituted. Draft lettering can be sized, moved, retyped and proofed; it cannot be converted to cut shapes, used for raised-letter production geometry or exported directly as DXF. Complete an engraving test before production use.
+
+When a draft is used, its validated geometry and content-derived revision ID are embedded in the .mdft job (version 2). The job reopens with the identical outline even on a PC without the source .mnfnt. Older MonuDraft versions reject v2 rather than silently substituting a font; jobs without native lettering remain version 1. Each edited font revision is separate, never an in-place replacement.
+
 ## Free online art
 
 Art Library → **Online** browses the free MonuClip stencil collection ([MonuCore-Tech/monuclip-art](https://github.com/MonuCore-Tech/monuclip-art), CC0). Search, see the preview, and click to download just that design into your library folder (`online/` inside it). New designs since your last look are marked NEW.
@@ -105,3 +111,15 @@ Shops and developers are welcome. Report a bug, confirm your cutter's settings, 
 MonuDraft is free software under the [Apache License 2.0](LICENSE): use it in your shop, change it, share it. It comes **as is, with no warranty**. Check every proof and cut file before cutting stone; the authors are not liable for any damage or loss. Versions 0.3.1 and earlier were released under the MIT License (see [NOTICE](NOTICE)).
 
 The MonuShop fonts in `fonts/` ship with the program (see `fonts/README.md`). Art (MonuClip), the shop's own fonts and granite fills are **not** part of this repository and are not covered by this license; each comes with its own terms. "MonuDraft" is the project's name, and the MonuCore name and logo (in `build/`) are trademarks, and neither is covered by the Apache License. Forks are welcome under a different name and logo.
+
+### Native MonuFont Studio fonts (format v2)
+
+Use **Import .mnfnt** in the lettering toolbar to install a draft font from MonuFont Studio.
+A mixed-case project uses distinct uppercase/lowercase glyphs; an all-caps project maps
+single-character lowercase inputs to their uppercase glyphs, including supported accents.
+Spacing, kerning, quadratic/cubic outlines and physical cap height are retained.
+Native-format v2 designs embed their exact font revisions in `.mdft` version 3,
+so another compatible MonuDraft installation can open them without the original file.
+Version 1 fonts and legacy normal-font documents remain compatible. Older MonuDraft
+builds must not open version 3 designs. Draft native fonts are for design/proof only:
+manufacturing outline conversion and DXF export are blocked until shop qualification.

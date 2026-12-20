@@ -134,7 +134,7 @@
         s += `<path d="${G.toSvgD(band, true)}" fill="#000000" fill-rule="evenodd"/>`;
       }
       const fill = d.fillOf({ ...o, finish: o.finish || STYLE_FINISH[o.style] || 'Black' }) || '#000000';
-      s += `<path d="${G.toSvgD(d.geometry(o), true)}" fill="${fill}" fill-rule="evenodd"/>`;
+      s += `<path d="${G.toSvgD(d.geometry(o), true)}" fill="${fill}" fill-rule="${core.text.fillRule(o)}"/>`;
       return s + '</g>';
     }
     const p = o.path || [];
@@ -233,7 +233,9 @@
       return;
     }
     if (tool === 'text') {
-      MS.ui.prompt('Add lettering', 'Type the lettering (it can be retyped later in Lettering):', 'SMITH').then((txt) => {
+      const draftFont = core.fonts.isNativeName(MS.font);
+      const nativeFont = draftFont ? core.fonts.getFont(MS.font) : null;
+      MS.ui.prompt('Add lettering', draftFont ? 'MonuFont Studio draft: ' + nativeFont.coverage + ' (not for cutting).' : 'Type the lettering (it can be retyped later in Lettering):', draftFont ? (nativeFont.project.version===1 ? 'A' : (nativeFont.reference||Object.keys(nativeFont.project.glyphs)[0]||'')) : 'SMITH').then((txt) => {
         if (!txt) return;
         MS.run('Text', () => {
           const t = core.tools.lettering.addTrueText(MS.doc, { text: txt, font: MS.font, capHeight: MS.capHeight, x, y, layer: MS.doc.activeLayer });

@@ -82,8 +82,10 @@
   MS.on('selection', fillLettering);
   MS.on('change', fillLettering);
   MS.on('fonts', fillFonts);
+  MS.on('doc', fillFonts);
 
   document.getElementById('pb-undo').addEventListener('click', () => cmd('undo'));
+  document.getElementById('pb-importfont').addEventListener('click', () => cmd('importMonuFont'));
   document.getElementById('pb-newfont').addEventListener('click', () => cmd('mixfont'));
   document.getElementById('pb-redo').addEventListener('click', () => cmd('redo'));
   document.getElementById('pb-zoomin').addEventListener('click', () => cmd('zoomIn'));
@@ -161,6 +163,15 @@
     clearAutosave();
     MS.status(`Opened ${path.basename(file)}.`);
   }
+  function updateFinderIcon(file) {
+    if (process.platform !== 'darwin' || !/\.mdft$/i.test(file)) return;
+    // An unsupported volume must never prevent saving a project.
+    const helper = path.join(process.resourcesPath, 'MonuIcon');
+    if (fs.existsSync(helper)) {
+      const r = require('child_process').spawnSync(helper, [file], { timeout: 4000 });
+      if (r.status !== 0) console.warn('Finder icon unavailable for this file.');
+    }
+  }
   async function saveJob(as) {
     let file = MS.file;
     if (as || !file) {
@@ -174,6 +185,7 @@
     fs.writeFileSync(tmp, serializeDesign(MS, file));
     if (fs.existsSync(file)) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* backup is best-effort */ } }
     fs.renameSync(tmp, file);
+    updateFinderIcon(file);
     MS.file = file;
     MS.dirty = false;
     MS.changed();
@@ -186,6 +198,7 @@
     const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.mdft`, filters: [{ name: 'MonuDraft job', extensions: ['mdft'] }] });
     if (!file) return;
     fs.writeFileSync(file, serializeDesign(MS, file));
+    updateFinderIcon(file);
     MS.status(`Copy saved to ${file}. You are still working in ${MS.file ? path.basename(MS.file) : 'the unsaved job'}.`);
   }
   async function revert() {
@@ -233,6 +246,21 @@
     const f = await MS.openDialog({ title: 'Import art', properties: ['openFile'], filters: [{ name: 'Art', extensions: ['svg', 'dxf', 'ai'] }] });
     if (f.length) importShapes(f[0]);
   }
+  async function importMonuFont(file) {
+    if (!file) {
+      const picked = await MS.openDialog({ title: 'Import a MonuFont draft', properties: ['openFile'],
+        filters: [{ name: 'MonuFont Studio project', extensions: ['mnfnt'] }] });
+      if (!picked.length) return;
+      file = picked[0];
+    }
+    if (!/\.mnfnt$/i.test(file)) throw new Error('Select a .mnfnt file.');
+    if (!MS.userData) throw new Error('The local MonuDraft profile is unavailable.');
+    const f = core.fonts.installMonuFont(file, path.join(MS.userData, 'monufonts'));
+    MS.emit('fonts');
+    fillLettering();
+    MS.status('Imported ' + f.project.family + '. Select it in Font. Draft: ' + f.coverage + '; not for cutting.');
+    return f.name;
+  }
   async function exportFile(kind) {
     const title = (MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '');
     const ext = { dxf: 'dxf', pdf: 'pdf', jpg: 'jpg', svg: 'svg' }[kind];
@@ -247,7 +275,7 @@
     fs.writeFileSync(file, data);
     MS.status(`Exported ${file}.`);
   }
-  MS.files = { openJob, saveJob, saveCopy, revert, newJob, importShapes, exportFile, confirmDiscard };
+  MS.files = { openJob, saveJob, saveCopy, revert, newJob, importShapes, importMonuFont, exportFile, confirmDiscard };
 
   // ---------- commands (menu, keys, buttons) ----------
   function cmd(name, arg) {
@@ -264,6 +292,7 @@
       case 'save': r('Save', () => saveJob(false)); break;
       case 'saveAs': r('Save As', () => saveJob(true)); break;
       case 'import': r('Import', () => importFile()); break;
+      case 'importMonuFont': r('Import MonuFont', () => importMonuFont()); break;
       case 'exportDxf': r('Export DXF', () => exportFile('dxf')); break;
       case 'exportPdf': r('Export PDF', () => exportFile('pdf')); break;
       case 'exportJpg': r('Export JPG', () => exportFile('jpg')); break;
@@ -473,6 +502,7 @@
     // the MonuShop fonts that ship with the program, then the shop's own fonts folder (MixFont etc.)
     try { const b = core.fonts.loadFontFolder(path.join(MS.appRoot, 'fonts')); if (b.loaded.includes('MonuShop Roman')) MS.font = 'MonuShop Roman'; } catch (e) { console.warn('bundled fonts', e); }
     try { core.fonts.loadFontFolder(MS.folders().fonts); } catch (e) { console.warn('fonts', e); }
+    try { if (MS.userData) core.fonts.loadFontFolder(path.join(MS.userData, 'monufonts')); } catch (e) { console.warn('MonuFont drafts', e); }
     // the shop's default lettering font and height (Settings), when that font is on this computer
     const pz = (MS.settings && MS.settings.presets) || {};
     if (pz.letterFont && core.fonts.listFonts().includes(pz.letterFont)) MS.font = pz.letterFont;
@@ -496,3 +526,4 @@
   }
   start().catch((e) => { console.error(e); MS.reportError(e); if (MS.smoke) ipc.send('smoke:result', { ok: false, errors: ['start-up: ' + (e.stack || e.message)] }); });
 })();
+

@@ -17,6 +17,7 @@ function key(t) { return JSON.stringify([t.text, t.font, t.capHeight, t.x, t.y, 
 const ratios = new Map();
 function capRatio(fontName) {
   const font = fonts.getFont(fontName);
+  if (font.monufont) return font.referenceRatio;
   if (ratios.has(font.name)) return ratios.get(font.name);
   const b = G.bbox(font.layoutLine('H', 0).path);
   const r = b && b.h > 0 ? b.h : 1;
@@ -75,6 +76,11 @@ function letterBox(t) {
 
 // Measure the reference capital ("H") the way MonuShop does: draw it with the same settings, read its height
 function measureCap(t, ref = 'H') {
+  const font = fonts.getFont(t.font);
+  if (font.monufont && ref === 'H') {
+    if (!font.reference) return t.capHeight || 1;
+    ref = font.reference;
+  }
   const p = outline({ ...t, text: ref, lineGap: 0, lineHeights: null });
   const b = G.bbox(p);
   return b ? b.h : 0;
@@ -82,7 +88,7 @@ function measureCap(t, ref = 'H') {
 
 // Outline band (frost-outline / polish-outline): a ring of the given width around the letters
 function outlineBand(t, band) {
-  const letters = G.unionAll([outline(t)]);
+  const letters = fillRule(t)==='nonzero'?G.unionNonzero(outline(t)):G.unionAll([outline(t)]);
   return G.ring(letters, 0, band, 'round');
 }
 
@@ -92,4 +98,6 @@ function measureLineCap(t, i, ref = 'H') {
   return measureCap({ ...t, capHeight: lineCap(t, i), lineHeights: null }, ref);
 }
 
-module.exports = { LETTER_STYLES, layout, outline, letterBox, measureCap, measureLineCap, lineCap, capRatio, outlineBand };
+function fillRule(t){return fonts.getFont(t.font).fillRule==='nonzero'?'nonzero':'evenodd';}
+
+module.exports = { fillRule, LETTER_STYLES, layout, outline, letterBox, measureCap, measureLineCap, lineCap, capRatio, outlineBand };

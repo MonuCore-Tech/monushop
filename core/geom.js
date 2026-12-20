@@ -242,6 +242,7 @@ function clipOp(type, subj, clip, fillType = ClipperLib.PolyFillType.pftNonZero)
 // Even-odd for anything with holes (rings, letters, combined art)
 const EO = ClipperLib.PolyFillType.pftEvenOdd;
 function union(a, b) { return clipOp(ClipperLib.ClipType.ctUnion, a, b || [], EO); }
+function unionNonzero(path) { return clipOp(ClipperLib.ClipType.ctUnion,path,[],ClipperLib.PolyFillType.pftNonZero); }
 function unionAll(paths) {
   // union several shapes, each read even-odd on its own (so ring holes stay holes)
   let acc = [];
@@ -479,7 +480,7 @@ module.exports = {
   K, CLIP_SCALE, FLAT_TOL, M, L, C, sub, rect, ellipse, polygon, polyline, clone,
   mapPt, mulMat, transform, translate, scaleAbout, mirrorX, reverseSub,
   bez, bbox, unionBox, flatten, polysToPath, polyArea, area, pointInPoly, pointInPath, pathLength,
-  union, unionAll, unionMany, difference, intersection, xor, offset, strokeToShape, ring,
+  union, unionAll, unionNonzero, unionMany, difference, intersection, xor, offset, strokeToShape, ring,
   topAt, sideAt, toSvgD, isClosed, nodes, moveNode,
   distToSegment, distToPolyline, samePath, nest, components, interiorPoint, dropSlivers,
 };
