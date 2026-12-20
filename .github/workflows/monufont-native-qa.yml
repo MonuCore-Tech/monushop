@@ -1,0 +1,27 @@
+name: MonuFont native import QA (no release)
+on:
+  push:
+    branches: ['codex/monufont-native-v1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run unit
+      - run: npm run app-test -- monufont
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monufont-desktop-test-screenshots
+          path: test/app/shots/monufont-*.png
+          if-no-files-found: ignore

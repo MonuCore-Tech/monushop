@@ -13,6 +13,8 @@
 const G = require('./geom');
 const T = require('./text');
 const F = require('./finish');
+const fonts = require('./fonts');
+const native = require('./monufont');
 
 const FORMAT = 'monushop-job';
 
@@ -29,7 +31,7 @@ function transformRecipe(o, m) {
   }
   o.recipe = r;
 }
-const VERSION = 1;
+const VERSION = 2; // only documents using embedded MonuFont revisions require v2
 
 class Doc {
   constructor() {
@@ -56,6 +58,7 @@ class Doc {
   // ---------- objects ----------
   newId() { return this.nextId++; }
   add(obj, opts = {}) {
+    if (obj.type === 'text') fonts.assertText(obj.font, obj.text);
     const o = { layer: this.activeLayer, group: null, name: '', ...obj, id: this.newId() };
     if (o.type === 'shape' && o.finish === undefined) o.finish = null;
     if (opts.behind != null) {
@@ -255,8 +258,18 @@ class Doc {
 
   // ---------- save / open ----------
   toJSON() {
+    const embedded = {};
+    for (const o of this.allPages()) {
+      if (o.type === 'text' && native.isNativeName(o.font)) {
+        fonts.assertText(o.font, o.text);
+        embedded[o.font] = fonts.getFont(o.font).project;
+      }
+    }
+    const names = Object.keys(embedded);
+    if (names.length > 128) throw new Error('Too many embedded MonuFont revisions (128 maximum).');
     return {
-      format: FORMAT, version: VERSION, meta: this.meta,
+      format: FORMAT, version: names.length ? VERSION : 1, meta: this.meta,
+      ...(names.length ? { monuFonts: embedded } : {}),
       pages: this.pages, pageIndex: this.pageIndex, layers: this.layers, activeLayer: this.activeLayer,
       groups: this.groups, nextId: this.nextId,
     };
@@ -266,6 +279,26 @@ class Doc {
     const d = typeof text === 'string' ? JSON.parse(text) : text;
     if (d.format !== FORMAT) throw new Error('Not a MonuShop job file');
     if (d.version > VERSION) throw new Error(`This job was saved by a newer MonuShop (format ${d.version})`);
+    // Validate every embedded revision and reference before touching the shared registry or open job.
+    if (d.monuFonts !== undefined && (!d.monuFonts || typeof d.monuFonts !== 'object' || Array.isArray(d.monuFonts))) throw new Error('Invalid embedded MonuFont collection.');
+    const entries = d.monuFonts === undefined ? [] : Object.entries(d.monuFonts);
+    if (entries.length > 128 || (entries.length && d.version !== VERSION)) throw new Error('Invalid embedded MonuFont collection.');
+    const staged = new Map();
+    for (const [name, raw] of entries) {
+      const f = native.wrap(raw);
+      if (f.name !== name) throw new Error('Embedded MonuFont revision does not match its identity.');
+      const prior = fonts.registry.get(name);
+      if (prior && prior.digest !== f.digest) throw new Error('Conflicting embedded MonuFont revision.');
+      staged.set(name, f);
+    }
+    for (const page of d.pages) for (const o of page.objects) {
+      if (o.type === 'text' && native.isNativeName(o.font)) {
+        const f = staged.get(o.font);
+        if (!f) throw new Error('Missing embedded MonuFont revision: ' + o.font);
+        f.assertText(o.text);
+      }
+    }
+    for (const f of staged.values()) fonts.registerMonuFont(f.project);
     const doc = new Doc();
     doc.meta = d.meta || doc.meta;
     doc.pages = d.pages; doc.pageIndex = d.pageIndex || 0; doc.layers = d.layers; doc.activeLayer = d.activeLayer || d.layers[0].name;

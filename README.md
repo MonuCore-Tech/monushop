@@ -77,6 +77,12 @@ test/               acceptance suite, unit tests, our own stand-in test art
 scripts/            test runner, icon maker
 ```
 
+## MonuFont Studio drafts (.mnfnt)
+
+Download a draft from [MonuFont.com](https://monufont.com/) and choose **File > Import MonuFont (.mnfnt)** (or **Import font...** beside the Font picker). It installs a revision in this computer's MonuDraft profile and becomes available in the Font picker; the original file is not changed. Use uppercase A and spaces only: the current Studio format is a single-glyph polygon prototype, not a complete alphabet, OTF/TTF, or a certified engraving font. Missing characters are rejected rather than substituted. Draft lettering can be sized, moved, retyped and proofed; it cannot be converted to cut shapes, used for raised-letter production geometry or exported directly as DXF. Complete an engraving test before production use.
+
+When a draft is used, its validated geometry and content-derived revision ID are embedded in the .mdft job (version 2). The job reopens with the identical outline even on a PC without the source .mnfnt. Older MonuDraft versions reject v2 rather than silently substituting a font; jobs without native lettering remain version 1. Each edited font revision is separate, never an in-place replacement.
+
 ## Free online art
 
 Art Library → **Online** browses the free MonuClip stencil collection ([MonuCore-Tech/monuclip-art](https://github.com/MonuCore-Tech/monuclip-art), CC0). Search, see the preview, and click to download just that design into your library folder (`online/` inside it). New designs since your last look are marked NEW.

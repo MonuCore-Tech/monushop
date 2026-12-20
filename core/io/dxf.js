@@ -334,6 +334,9 @@ function dxfLayerFor(o) {
  * @param {{tolerance?:number, objects?:Array}} [opts]
  */
 function exportDxf(doc, opts = {}) {
+  if (doc.allPages().some(o => o.type === 'text' && require('../monufont').isNativeName(o.font))) {
+    throw new Error('MonuFont Studio v1 lettering is draft-only. Remove it or choose an engraving-ready font before DXF export.');
+  }
   const tol = opts.tolerance || 0.001;
   const out = [];
   const pair = (c, v) => { out.push(String(c).padStart(3, ' ')); out.push(String(v)); };

@@ -129,6 +129,7 @@ function buildMenu() {
         item('Export JPG proof...', 'exportJpg'),
         item('Export SVG...', 'exportSvg'),
         { type: 'separator' },
+        item('Import MonuFont (.mnfnt)...', 'importMonuFont'),
         item('Make a Font with MixFont...', 'mixfont'),
         item('Settings...', 'settings', 'CmdOrCtrl+,'),
         ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),

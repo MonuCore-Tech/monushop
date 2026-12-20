@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const G = require('./geom');
+const native = require('./monufont');
 
 // ---------------- MonuShop Block (our own) ----------------
 // Strokes on a grid: gx 0..2 across, gy 0..4 up. Square-capped strokes of width SW, cap height exactly 1.
@@ -163,19 +164,31 @@ function wrapOpentype(font, file) {
 // ---------------- registry ----------------
 const registry = new Map([[BlockFont.name, BlockFont]]);
 
+function registerMonuFont(raw) {
+  const f = native.wrap(raw);
+  const prior = registry.get(f.name);
+  if (prior) {
+    if (!prior.monufont || prior.digest !== f.digest) throw new Error('MonuFont revision identity collision.');
+    return prior;
+  }
+  registry.set(f.name, f);
+  return f;
+}
 function loadFontFile(file) {
+  if (/\.mnfnt$/i.test(file)) return registerMonuFont(native.read(file));
   const buf = fs.readFileSync(file);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   const f = wrapOpentype(ot().parse(ab), file);
   // several AI-made fonts can carry the same inside name - then the file name tells them apart
   const had = registry.get(f.name);
   if (had && had.file !== file) f.name = path.basename(file).replace(/\.(otf|ttf)$/i, '');
+  if (native.isNativeName(f.name)) f.name = 'OpenType: ' + f.name; // reserved native identities
   if (f.name === BlockFont.name) f.name = `${f.name} (${path.basename(file)})`; // never replace the built-in font
   registry.set(f.name, f);
   return f;
 }
 
-// Loads every .otf/.ttf under a folder (MixFont output). Returns { loaded:[names], failed:[{file,error}] }
+// Loads every .otf/.ttf/.mnfnt under a folder (local fonts). Returns { loaded:[names], failed:[{file,error}] }
 function loadFontFolder(folder) {
   const loaded = [], failed = [];
   if (!folder || !fs.existsSync(folder)) return { loaded, failed, missing: true };
@@ -183,7 +196,7 @@ function loadFontFolder(folder) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (/\.(otf|ttf)$/i.test(e.name)) {
+      else if (/\.(otf|ttf|mnfnt)$/i.test(e.name)) {
         try { loaded.push(loadFontFile(p).name); } catch (err) { failed.push({ file: p, error: String(err.message || err) }); }
       }
     }
@@ -192,7 +205,25 @@ function loadFontFolder(folder) {
   return { loaded, failed, missing: false };
 }
 
-function getFont(name) { return registry.get(name) || BlockFont; }
+function getFont(name) {
+  const f = registry.get(name);
+  if (!f && native.isNativeName(name)) throw new Error('Missing embedded MonuFont revision: ' + name);
+  return f || BlockFont;
+}
+function assertText(name, text) { const f = getFont(name); if (f.monufont) f.assertText(text); }
+function installMonuFont(file, folder) {
+  const f = native.wrap(native.read(file));
+  fs.mkdirSync(folder, { recursive: true });
+  const destination = path.join(folder, f.digest + '.mnfnt');
+  const data = JSON.stringify(f.project, null, 2);
+  // Never replace a different font file; identical imports are idempotent.
+  try { fs.writeFileSync(destination, data, { flag: 'wx' }); }
+  catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+    if (native.wrap(native.read(destination)).digest !== f.digest) throw new Error('Existing MonuFont file does not match its revision.');
+  }
+  return registerMonuFont(f.project);
+}
 function listFonts() { return [...registry.keys()]; }
 
-module.exports = { BlockFont, getFont, listFonts, loadFontFile, loadFontFolder, registry };
+module.exports = { BlockFont, getFont, listFonts, loadFontFile, loadFontFolder, registry, registerMonuFont, installMonuFont, assertText, isNativeName: native.isNativeName };
