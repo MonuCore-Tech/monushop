@@ -31,7 +31,7 @@ function transformRecipe(o, m) {
   }
   o.recipe = r;
 }
-const VERSION = 2; // only documents using embedded MonuFont revisions require v2
+const VERSION = 3; // v1 native fonts require document v2; full v2 native fonts require document v3
 
 class Doc {
   constructor() {
@@ -266,9 +266,10 @@ class Doc {
       }
     }
     const names = Object.keys(embedded);
-    if (names.length > 128) throw new Error('Too many embedded MonuFont revisions (128 maximum).');
+    if (names.length > 128 || Buffer.byteLength(JSON.stringify(embedded),'utf8') > 16*1024*1024) throw new Error('Embedded MonuFont collection exceeds 128 fonts or 16 MB.');
+    const docVersion = names.some(n => embedded[n].version===2) ? 3 : names.length ? 2 : 1;
     return {
-      format: FORMAT, version: names.length ? VERSION : 1, meta: this.meta,
+      format: FORMAT, version: docVersion, meta: this.meta,
       ...(names.length ? { monuFonts: embedded } : {}),
       pages: this.pages, pageIndex: this.pageIndex, layers: this.layers, activeLayer: this.activeLayer,
       groups: this.groups, nextId: this.nextId,
@@ -282,9 +283,10 @@ class Doc {
     // Validate every embedded revision and reference before touching the shared registry or open job.
     if (d.monuFonts !== undefined && (!d.monuFonts || typeof d.monuFonts !== 'object' || Array.isArray(d.monuFonts))) throw new Error('Invalid embedded MonuFont collection.');
     const entries = d.monuFonts === undefined ? [] : Object.entries(d.monuFonts);
-    if (entries.length > 128 || (entries.length && d.version !== VERSION)) throw new Error('Invalid embedded MonuFont collection.');
+    if (entries.length > 128 || Buffer.byteLength(JSON.stringify(d.monuFonts||{}),'utf8') > 16*1024*1024 || (entries.length && ![2,3].includes(d.version))) throw new Error('Invalid embedded MonuFont collection.');
     const staged = new Map();
     for (const [name, raw] of entries) {
+      if (raw && raw.version===2 && d.version!==3) throw new Error('MonuFont v2 requires design format 3.');
       const f = native.wrap(raw);
       if (f.name !== name) throw new Error('Embedded MonuFont revision does not match its identity.');
       const prior = fonts.registry.get(name);

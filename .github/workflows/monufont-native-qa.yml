@@ -18,7 +18,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run unit
-      - run: node --test --test-timeout=180000 test/app/12-monufont.test.mjs
+      - run: node --test --test-concurrency=1 --test-timeout=180000 test/app/12-monufont.test.mjs test/app/13-monufont-v2.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -59,12 +59,12 @@ test('reject oversized, malformed, foreign versions, nonfinite values and invali
  try {
   const src=path.join(root,'bad.mnfnt');
   fs.writeFileSync(src,' '.repeat(native.MAX_BYTES+1));
-  assert.throws(()=>fonts.loadFontFile(src),/64 KB/);
+  assert.throws(()=>fonts.loadFontFile(src),/4 MB/);
   for (const modify of [
     p=>p.version=2,p=>p.glyphs.B=p.glyphs.A,p=>p.glyphs.A.advance=Infinity,
     p=>p.glyphs.A.contours[0][0][0]=1001,p=>p.readiness='production',
     p=>p.glyphs.A.contours[0].pop()
-  ]) {const p=sample(); modify(p); assert.throws(()=>native.wrap(p),/invalid/);}
+  ]) {const p=sample(); modify(p); assert.throws(()=>native.wrap(p),/invalid/i);}
   assert.throws(()=>native.parse('{broken'),/Invalid/);
  } finally {fs.rmSync(root,{recursive:true,force:true});}
 });

@@ -234,7 +234,8 @@
     }
     if (tool === 'text') {
       const draftFont = core.fonts.isNativeName(MS.font);
-      MS.ui.prompt('Add lettering', draftFont ? 'MonuFont Studio draft: uppercase A and spaces only (not for cutting).' : 'Type the lettering (it can be retyped later in Lettering):', draftFont ? 'A' : 'SMITH').then((txt) => {
+      const nativeFont = draftFont ? core.fonts.getFont(MS.font) : null;
+      MS.ui.prompt('Add lettering', draftFont ? 'MonuFont Studio draft: ' + nativeFont.coverage + ' (not for cutting).' : 'Type the lettering (it can be retyped later in Lettering):', draftFont ? (nativeFont.project.version===1 ? 'A' : (nativeFont.reference||Object.keys(nativeFont.project.glyphs)[0]||'')) : 'SMITH').then((txt) => {
         if (!txt) return;
         MS.run('Text', () => {
           const t = core.tools.lettering.addTrueText(MS.doc, { text: txt, font: MS.font, capHeight: MS.capHeight, x, y, layer: MS.doc.activeLayer });

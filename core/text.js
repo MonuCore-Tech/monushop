@@ -17,7 +17,7 @@ function key(t) { return JSON.stringify([t.text, t.font, t.capHeight, t.x, t.y, 
 const ratios = new Map();
 function capRatio(fontName) {
   const font = fonts.getFont(fontName);
-  if (font.monufont) return 1; // native outlines are already normalized to the actual A height
+  if (font.monufont) return font.referenceRatio;
   if (ratios.has(font.name)) return ratios.get(font.name);
   const b = G.bbox(font.layoutLine('H', 0).path);
   const r = b && b.h > 0 ? b.h : 1;
@@ -76,7 +76,11 @@ function letterBox(t) {
 
 // Measure the reference capital ("H") the way MonuShop does: draw it with the same settings, read its height
 function measureCap(t, ref = 'H') {
-  if (fonts.getFont(t.font).monufont && ref === 'H') ref = 'A';
+  const font = fonts.getFont(t.font);
+  if (font.monufont && ref === 'H') {
+    if (!font.reference) return t.capHeight || 1;
+    ref = font.reference;
+  }
   const p = outline({ ...t, text: ref, lineGap: 0, lineHeights: null });
   const b = G.bbox(p);
   return b ? b.h : 0;

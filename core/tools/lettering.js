@@ -182,7 +182,7 @@ function buildEngaged(doc, ids, opts = {}) {
 }
 
 function engagedFor(doc, texts, { margin, areaPath, areaId }) {
-  if (texts.some(t => fonts.isNativeName(t.font))) throw new Error('MonuFont Studio v1 lettering is draft-only; raised-letter production geometry is not available.');
+  if (texts.some(t => fonts.isNativeName(t.font))) throw new Error('MonuFont Studio lettering is draft-only; raised-letter production geometry is not available.');
   const keys = new Set(texts.map((t) => `text ${t.id}`));
   const olds = doc.objects.filter((o) => o.part === 'engaged-background' && keys.has(o.owner));
   const prevArea = olds.find((o) => o.recipe && o.recipe.areaId != null);
@@ -220,7 +220,7 @@ function refreshEngaged(doc, changedIds) {
 
 // Turn live lettering into cut shapes: letters (and their outline band, if any)
 function textToShapes(doc, t) {
-  if (fonts.isNativeName(t.font)) throw new Error('MonuFont Studio v1 lettering is draft-only; conversion to cut shapes is not available.');
+  if (fonts.isNativeName(t.font)) throw new Error('MonuFont Studio lettering is draft-only; conversion to cut shapes is not available.');
   const letters = G.unionAll([T.outline(t)]);
   const out = [{ type: 'shape', path: letters, part: t.part || null, finish: t.finish, finishId: F.finishId(t.finish), name: `Lettering "${t.text}"`, layer: t.layer }];
   if (t.outline > 0) out.push({ type: 'shape', path: G.ring(letters, 0, t.outline, 'round'), finish: 'Black', finishId: '0', name: `Lettering outline "${t.text}"`, layer: t.layer });

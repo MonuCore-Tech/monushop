@@ -247,7 +247,7 @@
     const f = core.fonts.installMonuFont(file, path.join(MS.userData, 'monufonts'));
     MS.emit('fonts');
     fillLettering();
-    MS.status('Imported ' + f.project.family + '. Select it in Font. Draft: uppercase A and spaces only; not for cutting.');
+    MS.status('Imported ' + f.project.family + '. Select it in Font. Draft: ' + f.coverage + '; not for cutting.');
     return f.name;
   }
   async function exportFile(kind) {
