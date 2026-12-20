@@ -32,7 +32,8 @@ export async function launch(opts = {}) {
   const assets = opts.assets || tmp('assets');
   const env = { ...process.env, MONUSHOP_USER_DATA: userData, MONUSHOP_ASSETS: assets, ...(opts.env || {}) };
   delete env.ELECTRON_RUN_AS_NODE;
-  const ea = await electron.launch({ executablePath: require('electron'), args: [ROOT], cwd: ROOT, env, timeout: 60000 });
+  const packaged = process.env.MONUDRAFT_TEST_EXE;
+  const ea = await electron.launch({ executablePath: packaged || require('electron'), args: packaged ? [] : [ROOT], cwd: ROOT, env, timeout: 60000 });
   const proc = ea.process();
   const w = await ea.firstWindow();
   const errors = [];

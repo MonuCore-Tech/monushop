@@ -163,6 +163,15 @@
     clearAutosave();
     MS.status(`Opened ${path.basename(file)}.`);
   }
+  function updateFinderIcon(file) {
+    if (process.platform !== 'darwin' || !/\.mdft$/i.test(file)) return;
+    // An unsupported volume must never prevent saving a project.
+    const helper = path.join(process.resourcesPath, 'MonuIcon');
+    if (fs.existsSync(helper)) {
+      const r = require('child_process').spawnSync(helper, [file], { timeout: 4000 });
+      if (r.status !== 0) console.warn('Finder icon unavailable for this file.');
+    }
+  }
   async function saveJob(as) {
     let file = MS.file;
     if (as || !file) {
@@ -176,6 +185,7 @@
     fs.writeFileSync(tmp, serializeDesign(MS, file));
     if (fs.existsSync(file)) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* backup is best-effort */ } }
     fs.renameSync(tmp, file);
+    updateFinderIcon(file);
     MS.file = file;
     MS.dirty = false;
     MS.changed();
@@ -188,6 +198,7 @@
     const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.mdft`, filters: [{ name: 'MonuDraft job', extensions: ['mdft'] }] });
     if (!file) return;
     fs.writeFileSync(file, serializeDesign(MS, file));
+    updateFinderIcon(file);
     MS.status(`Copy saved to ${file}. You are still working in ${MS.file ? path.basename(MS.file) : 'the unsaved job'}.`);
   }
   async function revert() {
@@ -515,3 +526,4 @@
   }
   start().catch((e) => { console.error(e); MS.reportError(e); if (MS.smoke) ipc.send('smoke:result', { ok: false, errors: ['start-up: ' + (e.stack || e.message)] }); });
 })();
+
