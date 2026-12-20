@@ -6,10 +6,39 @@ import zlib from 'node:zlib';
 import {launch,assert,tmp,near,ROOT} from './helpers.mjs';
 
 async function withDesktop(name,run){
+ console.log(name+': launch isolated packaged profile');
  const app=await launch();
- try{return await run(app);}
- catch(err){try{await app.shot(name+'-error');}catch(_){}throw err;}
- finally{try{await app.eval(()=>{window.MS.dirty=false;});}catch(_){}await app.ea.close();}
+ try{
+  const result=await run(app);
+  console.log(name+': assertions and screenshot passed');
+  return result;
+ }catch(err){try{await app.shot(name+'-error');}catch(_){}throw err;}
+ finally{
+  try{await app.eval(()=>{window.MS.dirty=false;});}catch(_){}
+  if(process.platform==='darwin'){
+   // Closing the last window does not quit the Mac app (window-all-closed is intentionally
+   // platform-specific). Match check-mdft.cjs: exit the Electron main process, then prove
+   // it is gone before starting the separate clean-profile reopening test.
+   const proc=app.proc;
+   const exited=()=>proc.exitCode!==null||proc.signalCode!==null;
+   if(!exited()){
+    let timer;
+    const done=new Promise((resolve,reject)=>{
+     proc.once('exit',resolve);
+     timer=setTimeout(()=>reject(new Error(name+': packaged Mac app did not exit within 15 seconds')),15000);
+    });
+    try{
+     void app.ea.evaluate(({app})=>{setImmediate(()=>app.exit(0));return true;}).catch(()=>{});
+     await done;
+     assert.equal(proc.exitCode,0,name+': packaged Mac app must exit cleanly');
+    }finally{
+     clearTimeout(timer);
+     if(!exited())proc.kill('SIGKILL');
+    }
+   }
+  }else await app.ea.close();
+  console.log(name+': packaged process closed');
+ }
 }
 test('actual full Studio mixed and all-caps fonts import, letter, save and reopen in clean MonuDraft',async()=>{
  const root=tmp('mnfnt-v2'), job=path.join(root,'Studio-v2.mdft');
