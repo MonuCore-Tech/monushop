@@ -148,7 +148,7 @@
   async function openJob(file) {
     if (!(await confirmDiscard('opening another job'))) return;
     if (!file) {
-      const f = await MS.openDialog({ title: 'Open a MonuDraft job', properties: ['openFile'], filters: [{ name: 'MonuDraft job', extensions: ['monudraft', 'monushop'] }] });
+      const f = await MS.openDialog({ title: 'Open a MonuDraft job', properties: ['openFile'], filters: [{ name: 'MonuDraft job', extensions: ['mdft', 'monudraft', 'monushop'] }] });
       if (!f.length) return;
       file = f[0];
     }
@@ -163,7 +163,7 @@
   async function saveJob(as) {
     let file = MS.file;
     if (as || !file) {
-      file = await MS.saveDialog({ title: 'Save the job', defaultPath: `${(MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '')}.monudraft`, filters: [{ name: 'MonuDraft job', extensions: ['monudraft', 'monushop'] }] });
+      file = await MS.saveDialog({ title: 'Save the job', defaultPath: `${(MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '')}.mdft`, filters: [{ name: 'MonuDraft job', extensions: ['mdft'] }] });
       if (!file) return;
     }
     if (!MS.doc.meta.created) MS.doc.meta.created = new Date().toISOString();
@@ -182,7 +182,7 @@
   }
   async function saveCopy() {
     const base = MS.file ? path.parse(MS.file).name : (MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '');
-    const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.monudraft`, filters: [{ name: 'MonuDraft job', extensions: ['monudraft', 'monushop'] }] });
+    const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.mdft`, filters: [{ name: 'MonuDraft job', extensions: ['mdft'] }] });
     if (!file) return;
     fs.writeFileSync(file, MS.doc.serialize());
     MS.status(`Copy saved to ${file}. You are still working in ${MS.file ? path.basename(MS.file) : 'the unsaved job'}.`);
@@ -487,7 +487,11 @@
     sendRecent();
     startAutosave();
     MS.on('settings', () => { MS.applyLook(); startAutosave(); MS.canvas.render(); });
-    if (MS.smoke) smoke(info); else offerRecovery();
+    if (MS.smoke) smoke(info);
+    else {
+      await offerRecovery();
+      ipc.send('projects:ready');
+    }
   }
   start().catch((e) => { console.error(e); MS.reportError(e); if (MS.smoke) ipc.send('smoke:result', { ok: false, errors: ['start-up: ' + (e.stack || e.message)] }); });
 })();

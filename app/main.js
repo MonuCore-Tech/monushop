@@ -64,6 +64,27 @@ const PREVIEW = app.getName() === 'MonuDraftPreview' || app.getVersion().include
 const SMOKE = process.argv.includes('--smoke');
 
 let win = null;
+// Wait for the editor and autosave recovery before opening a shell document.
+const isProject = file => typeof file === 'string' && path.isAbsolute(file) && /\.(mdft|monudraft|monushop)$/i.test(file);
+let pendingProject = !SMOKE && process.argv.slice(1).find(isProject);
+let editorReady = false;
+app.on('open-file', (event, file) => {
+  if (SMOKE || !isProject(file)) return;
+  event.preventDefault();
+  if (editorReady && win && !win.isDestroyed()) send('openRecent', file);
+  else {
+    pendingProject = file;
+    if (app.isReady() && !win) createWindow();
+  }
+});
+ipcMain.on('projects:ready', (event) => {
+  if (!win || event.sender !== win.webContents) return;
+  editorReady = true;
+  if (pendingProject) {
+    send('openRecent', pendingProject);
+    pendingProject = null;
+  }
+});
 let allowClose = false;
 let recent = [];
 
@@ -170,7 +191,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: SMOKE ? { smoke: '1' } : {} });
   // ask the window about unsaved work before closing (it answers with app:close)
   win.on('close', (e) => { if (!allowClose && !SMOKE) { e.preventDefault(); send('closeRequest'); } });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { editorReady = false; win = null; });
 }
 
 // ---------- IPC ----------

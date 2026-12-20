@@ -81,6 +81,12 @@
     },
     "fileAssociations": [
       {
+        "ext": "mdft",
+        "name": "MonuDraft Design File",
+        "description": "MonuDraft Design File",
+        "icon": "build/icon.ico"
+      },
+      {
         "ext": "monudraft",
         "name": "MonuDraft job"
       },
