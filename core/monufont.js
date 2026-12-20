@@ -124,7 +124,7 @@ function wrapV2(raw) {
     if (absent.length) throw new Error('Missing glyphs in '+project.family+': '+absent.map(ch=>JSON.stringify(ch)).join(', '));
   }
   return {name,digest,monufont:true,caseMode:project.caseMode,reference,referenceRatio,
-    coverage:Object.keys(project.glyphs).length+' glyphs'+(project.caseMode==='uppercase'?' · all caps':' · mixed case'),
+    fillRule:project.fillRule,coverage:Object.keys(project.glyphs).length+' glyphs'+(project.caseMode==='uppercase'?' · all caps':' · mixed case'),
     capHeightUnits:project.capHeight/1000,builtin:false,assertText,
     get project(){return format.validate(project);},
     layoutLine(text,spacing=0) {

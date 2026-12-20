@@ -7,7 +7,7 @@ function fixture(name){return native.parse(zlib.gunzipSync(fs.readFileSync(path.
 test('actual Studio v2 exports: full alphabet, digits, punctuation, outlines and all-caps alias kerning',()=>{
  const mixed=fixture('Studio-Mixed'), caps=fixture('Studio-AllCaps');
  for(const p of [mixed,caps]){
-  assert.equal(p.version,2);
+  assert.equal(p.version,2); assert.equal(p.fillRule,'nonzero');
   for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,!?-–éÉ')assert.ok(F.resolve(p,ch),ch);
   assert.ok(Object.keys(p.glyphs).length>200);
   assert.ok(Object.values(p.glyphs).some(g=>g.contours.some(c=>c.segments.some(s=>s.type==='Q'||s.type==='C'))));
@@ -38,4 +38,16 @@ test('v2 design embeds exact revisions, renders curves at physical cap height, r
  assert.throws(()=>core.io.dxf.exportDxf(reopened),/draft-only/);
  data.version=2; assert.throws(()=>Doc.parse(JSON.stringify(data)));
  const bad=fixture('Studio-AllCaps'); bad.caseMode='bogus'; assert.throws(()=>native.wrap(bad),/case mode/i);
+});
+test('nonzero overlap rendering stays filled in MonuDraft proofs while even-odd cuts the overlap',()=>{
+ const p=fixture('Studio-Mixed');
+ const box=(x0,y0,x1,y1)=>({start:[x0,y0],segments:[{type:'L',to:[x1,y0]},{type:'L',to:[x1,y1]},{type:'L',to:[x0,y1]}]});
+ p.glyphs.A={advance:1000,contours:[box(0,0,600,700),box(400,0,1000,700)]};
+ const f=fonts.registerMonuFont(p), doc=new Doc();
+ const t=L.addTrueText(doc,{font:f.name,text:'A',x:0,y:0,align:'left',capHeight:2});
+ assert.equal(T.fillRule(t),'nonzero');
+ assert.match(require('../../core/proof/render-svg').renderSvg(doc),/fill-rule="nonzero"/);
+ const path=T.outline(t), b=G.bbox(path);
+ assert.equal(G.pointInPath(path,b.cx,b.cy),false);
+ assert.equal(G.pointInPath(G.unionNonzero(path),b.cx,b.cy),true);
 });

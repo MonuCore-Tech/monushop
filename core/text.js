@@ -88,7 +88,7 @@ function measureCap(t, ref = 'H') {
 
 // Outline band (frost-outline / polish-outline): a ring of the given width around the letters
 function outlineBand(t, band) {
-  const letters = G.unionAll([outline(t)]);
+  const letters = fillRule(t)==='nonzero'?G.unionNonzero(outline(t)):G.unionAll([outline(t)]);
   return G.ring(letters, 0, band, 'round');
 }
 
@@ -98,4 +98,6 @@ function measureLineCap(t, i, ref = 'H') {
   return measureCap({ ...t, capHeight: lineCap(t, i), lineHeights: null }, ref);
 }
 
-module.exports = { LETTER_STYLES, layout, outline, letterBox, measureCap, measureLineCap, lineCap, capRatio, outlineBand };
+function fillRule(t){return fonts.getFont(t.font).fillRule==='nonzero'?'nonzero':'evenodd';}
+
+module.exports = { fillRule, LETTER_STYLES, layout, outline, letterBox, measureCap, measureLineCap, lineCap, capRatio, outlineBand };

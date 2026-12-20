@@ -134,7 +134,7 @@
         s += `<path d="${G.toSvgD(band, true)}" fill="#000000" fill-rule="evenodd"/>`;
       }
       const fill = d.fillOf({ ...o, finish: o.finish || STYLE_FINISH[o.style] || 'Black' }) || '#000000';
-      s += `<path d="${G.toSvgD(d.geometry(o), true)}" fill="${fill}" fill-rule="evenodd"/>`;
+      s += `<path d="${G.toSvgD(d.geometry(o), true)}" fill="${fill}" fill-rule="${core.text.fillRule(o)}"/>`;
       return s + '</g>';
     }
     const p = o.path || [];

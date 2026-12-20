@@ -33,6 +33,8 @@
     const family=str(raw.family,80,'family').trim();
     if(/[\p{Cc}\p{Cf}]/u.test(family))fail('family contains control characters');
     if(!['mixed','uppercase'].includes(raw.caseMode))fail('case mode');
+    const fillRule=raw.fillRule===undefined?'evenodd':raw.fillRule;
+    if(!['evenodd','nonzero'].includes(fillRule))fail('fill rule');
     if(raw.unitsPerEm!==1000||raw.baseline!==0)fail('coordinate system');
     const capHeight=integer(raw.capHeight,100,4000,'cap height');
     const xHeight=integer(raw.xHeight,50,4000,'x height');
@@ -64,7 +66,7 @@
     if(!isObject(raw.license)||!['original','ofl','authorized'].includes(raw.license.kind))fail('rights declaration');
     const license={kind:raw.license.kind,notice:str(raw.license.notice,64000,'license / rights notice'),source:str(raw.license.source,2000,'license source',true)};
     const provenance=str(raw.provenance,4000,'provenance');
-    return {format:'monufont',version:2,family,caseMode:raw.caseMode,unitsPerEm:1000,capHeight,xHeight,ascender,descender,baseline:0,tracking,glyphs,kerning,license,provenance,readiness:'draft'};
+    return {format:'monufont',version:2,family,caseMode:raw.caseMode,fillRule,unitsPerEm:1000,capHeight,xHeight,ascender,descender,baseline:0,tracking,glyphs,kerning,license,provenance,readiness:'draft'};
   }
   // Uppercase mode means lower case input is an alias, never a second outline.
   // Unicode expansions (e.g. ß -> SS) are explicitly not automatic; designer may include ß as an independent glyph.

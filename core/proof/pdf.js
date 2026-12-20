@@ -107,7 +107,7 @@ function exportPdf(doc, opts = {}) {
     const im = it.tile ? imageFor(it.tile) : null;
     if (im) {
       const ti = tiled(it, opts.granite);
-      c += ops + 'W* n\n';
+      c += ops + (it.fillRule==='nonzero'?'W n\n':'W* n\n');
       // tiles line up with the SVG pattern grid, turned and shifted by the piece's grain angle and offset
       const a = (ti.angle * Math.PI) / 180;
       const turned = ti.angle || ti.ox || ti.oy;
@@ -121,8 +121,8 @@ function exportPdf(doc, opts = {}) {
     const fill = it.fill || (it.tile ? F.finishColor(it.finish) : null);
     if (fill) c += `${color(fill)} rg\n`;
     if (it.stroke) c += `${color(it.stroke.color)} RG ${num(it.stroke.width)} w\n`;
-    if (fill && it.stroke) c += ops + 'B*\n';
-    else if (fill) c += ops + 'f*\n';
+    if (fill && it.stroke) c += ops + (it.fillRule==='nonzero'?'B\n':'B*\n');
+    else if (fill) c += ops + (it.fillRule==='nonzero'?'f\n':'f*\n');
     else if (it.stroke) c += ops + 'S\n';
     c += 'Q\n';
   }

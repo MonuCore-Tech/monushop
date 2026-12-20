@@ -161,7 +161,7 @@ function rasterize(doc, opts = {}) {
       } else if (it.repeat) continue; // a strip with no picture: the face under it is already drawn
     }
     if (!colorAt && it.fill) { const c = rgbOf(it.fill); colorAt = () => c; }
-    if (colorAt) paint(it.path, colorAt, it.opacity);
+    if (colorAt) paint(it.fillRule==='nonzero'?G.unionNonzero(it.path):it.path, colorAt, it.opacity);
     if (it.stroke) {
       const band = G.strokeToShape(it.path, it.stroke.width);
       const c = rgbOf(it.stroke.color || '#000000');
