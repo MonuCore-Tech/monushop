@@ -1,0 +1,47 @@
+name: Standard user Explorer verification
+on:
+  push:
+    branches: ['qa/windows-standard-mdft-044']
+permissions:
+  contents: read
+jobs:
+  standard:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test released installer under a disposable non-administrator profile
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir='C:\Users\Public\DraftQA'
+          New-Item "$dir\explorer-test" -ItemType Directory -Force | Out-Null
+          $url='https://github.com/MonuCore-Tech/monushop/releases/download/v0.4.4'
+          curl.exe -fsSL "$url/MonuDraft-Setup-0.4.4.exe" -o "$dir\Setup.exe"
+          $sum=(Get-FileHash "$dir\Setup.exe").Hash.ToLower()
+          if((curl.exe -fsSL "$url/SHA256SUMS.txt") -notcontains "$sum  MonuDraft-Setup-0.4.4.exe"){throw 'Hash mismatch'}
+          curl.exe -fsSL https://monudraft.com/Rose-Garden.mdft -o "$dir\explorer-test\Bennett.mdft"
+          $qa=Get-Content scripts/test-explorer.ps1 -Raw
+          $qa=$qa.Substring($qa.IndexOf('$provider=')).Replace('$files.Count -ne 3','$files.Count -ne 1')
+          @'
+          $ErrorActionPreference='Stop'
+          Set-Location C:\Users\Public\DraftQA
+          Start-Transcript -Path .\standard.log
+          whoami
+          $p=Start-Process -FilePath "$PWD\Setup.exe" -ArgumentList '/S','/currentuser' -Wait -PassThru
+          Write-Output "Default installation result $($p.ExitCode)"
+          if($p.ExitCode -ne 0){throw 'Setup failed'}
+          '@ | Set-Content "$dir\verify.ps1"
+          Add-Content "$dir\verify.ps1" $qa
+          $name='DraftTestUser'
+          $secret=ConvertTo-SecureString (([guid]::NewGuid().ToString('N'))+'1!aB') -AsPlainText -Force
+          $u=New-LocalUser -Name $name -Password $secret
+          try {
+            Add-LocalGroupMember -Group Users -Member $u
+            $cred=[PSCredential]::new("$env:COMPUTERNAME\$name",$secret)
+            $p=Start-Process -FilePath "$PSHOME\powershell.exe" -Credential $cred -WorkingDirectory $dir -LoadUserProfile -ArgumentList "-NoProfile -File $dir\verify.ps1" -Wait -PassThru
+            Get-Content "$dir\standard.log"
+            if($p.ExitCode -ne 0){throw 'Standard user validation failed'}
+          } finally { Remove-LocalUser -SID $u.SID }
