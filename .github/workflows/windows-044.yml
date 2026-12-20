@@ -35,3 +35,66 @@ jobs:
           path: |
             dist/*.exe
             dist/*.blockmap
+  promote:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      previous: ${{ steps.publish.outputs.previous }}
+      target: ${{ steps.publish.outputs.target }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          previous=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          target=0.4.4
+          tag=v$target
+          test "$previous" = v0.4.3
+          dpkg --compare-versions "$target" gt "${previous#v}"
+          echo "previous=${previous#v}" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          installer=MonuDraft-Setup-$target.exe
+          hash=$(openssl dgst -sha512 -binary "$installer" | openssl base64 -A)
+          cat > latest.yml <<EOF
+          version: $target
+          files:
+            - url: $installer
+              sha512: $hash
+              size: $(stat -c %s "$installer")
+          path: $installer
+          sha512: $hash
+          releaseDate: '$(date -u +%FT%TZ)'
+          EOF
+          sha256sum "$installer" > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "MonuDraft $target for Windows" --notes "Windows x64. Explorer thumbnails show the active page of .mdft designs. Save older projects in .mdft to generate previews. Unsigned installer." "$installer" *.blockmap latest.yml SHA256SUMS.txt
+          for i in {1..12}; do
+            if curl -fsSL "https://github.com/$GH_REPO/releases/latest/download/latest.yml" | cmp latest.yml -; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+  updater:
+    needs: promote
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PREVIOUS: ${{ needs.promote.outputs.previous }}
+      TARGET: ${{ needs.promote.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Install previous release, check Help menu, download, upgrade and recheck
+        run: |
+          curl.exe -fsSL --retry 4 -O "https://github.com/MonuCore-Tech/monushop/releases/download/v$env:PREVIOUS/MonuDraft-Setup-$env:PREVIOUS.exe"
+          node scripts/verify-windows-update.cjs $env:PREVIOUS $env:TARGET

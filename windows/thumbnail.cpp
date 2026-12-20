@@ -115,8 +115,8 @@ public:
         HRESULT hr=p->QueryInterface(id,out); p->Release(); return hr;
     }
 };
-extern "C" __declspec(dllexport) HRESULT WINAPI DllGetClassObject(REFCLSID c,REFIID id,void** out) {
+STDAPI DllGetClassObject(REFCLSID c,REFIID id,void** out) {
     static Factory factory;
     return c==clsid ? factory.QueryInterface(id,out) : CLASS_E_CLASSNOTAVAILABLE;
 }
-extern "C" __declspec(dllexport) HRESULT WINAPI DllCanUnloadNow(){return live==0?S_OK:S_FALSE;}
+STDAPI DllCanUnloadNow(){return live==0?S_OK:S_FALSE;}
