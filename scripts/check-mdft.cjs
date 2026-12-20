@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
   const data = Buffer.from(await response.arrayBuffer());
   assert.equal(crypto.createHash('sha256').update(data).digest('hex'), '74699ba27024505391d0f856bdeccd1ca0480042bfd513ea3c9123d5f0051d59');
   fs.writeFileSync(file, data);
-  const app = await _electron.launch({executablePath:path.resolve('dist/win-unpacked/MonuDraft.exe'),args:[file],env:{...process.env,MONUDRAFT_USER_DATA:root}});
+  const app = await _electron.launch({executablePath:process.env.MAC_EXE || path.resolve('dist/win-unpacked/MonuDraft.exe'),args:[file],env:{...process.env,MONUDRAFT_USER_DATA:root}});
   try {
     const page = await app.firstWindow();
     await page.waitForFunction(() => window.MS?.file && window.MS.canvas.renderedPaths > 0);
@@ -57,7 +57,12 @@ const crypto = require('node:crypto');
     for (const name of result.names.slice(0,2)) {
       const bytes=fs.readFileSync(path.join(root,name));
       assert.ok(JSON.parse(bytes).thumbnailJpeg.length>1000);
+      if (process.platform === 'darwin') {
+        const resource = require('child_process').execFileSync('xattr',['-p','com.apple.ResourceFork',path.join(root,name)],{maxBuffer:4e6});
+        assert.ok(resource.length > 1000);
+        console.log('Finder resource bytes',resource.length);
+      }
       fs.writeFileSync('explorer-test/'+name,bytes);
     }
-  } finally { await app.close(); }
+  } finally { if (process.platform === 'darwin') await app.evaluate(({app})=>setImmediate(()=>app.exit(0)) && true).catch(()=>{}); else await app.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

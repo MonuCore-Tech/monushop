@@ -1,0 +1,50 @@
+name: Verify Mac 0.4.4 on the Bennett project
+on:
+  push:
+    branches: ['release/mac-0.4.4']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run unit
+      - run: npm version 0.4.4 --no-git-tag-version --allow-same-version
+      - run: bash scripts/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-release
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS-mac.txt
+  publish:
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/commits/v0.4.4 --jq .sha)" = 281628d13ad3c60a7171476bf36f16e350165526
+          sha256sum -c SHA256SUMS-mac.txt
+          gh release upload v0.4.4 MonuDraft-0.4.4.dmg SHA256SUMS-mac.txt
+          gh release edit v0.4.4 --title 'MonuDraft 0.4.4 for Windows and Mac' --notes "Windows x64 and universal Mac test build. Save .mdft files to generate design previews. Windows installer is unsigned. Mac build is ad-hoc signed and not notarized. Mac source $GITHUB_SHA. Update Mac manually."
+          mkdir check
+          cd check
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.4.4/MonuDraft-0.4.4.dmg" -o MonuDraft-0.4.4.dmg
+          sha256sum -c ../SHA256SUMS-mac.txt
