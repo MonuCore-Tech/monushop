@@ -4,6 +4,7 @@
 (function () {
   const MS = window.MS;
   const { core, path, fs, os, ipc } = MS;
+  const { serializeDesign } = require('../thumbnail');
   const C = core.commands;
   const G = core.geom;
 
@@ -170,7 +171,7 @@
     MS.doc.meta.saved = new Date().toISOString();
     // write to a temp file first, then swap it in, so a crash mid-save never leaves a half-written job
     const tmp = file + '.saving';
-    fs.writeFileSync(tmp, MS.doc.serialize());
+    fs.writeFileSync(tmp, serializeDesign(MS, file));
     if (fs.existsSync(file)) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* backup is best-effort */ } }
     fs.renameSync(tmp, file);
     MS.file = file;
@@ -184,7 +185,7 @@
     const base = MS.file ? path.parse(MS.file).name : (MS.doc.meta.title || 'Untitled').replace(/[^\w -]+/g, '');
     const file = await MS.saveDialog({ title: 'Save a copy', defaultPath: `${base} copy.mdft`, filters: [{ name: 'MonuDraft job', extensions: ['mdft'] }] });
     if (!file) return;
-    fs.writeFileSync(file, MS.doc.serialize());
+    fs.writeFileSync(file, serializeDesign(MS, file));
     MS.status(`Copy saved to ${file}. You are still working in ${MS.file ? path.basename(MS.file) : 'the unsaved job'}.`);
   }
   async function revert() {

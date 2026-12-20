@@ -10,7 +10,7 @@ const crypto = require('node:crypto');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-disposition'), /Rose-Garden\.mdft/);
   const data = Buffer.from(await response.arrayBuffer());
-  assert.equal(crypto.createHash('sha256').update(data).digest('hex'), '419c904c42b05542c1354e7defc993555dcfd5fa3df64d90a511a967b96768eb');
+  assert.equal(crypto.createHash('sha256').update(data).digest('hex'), '74699ba27024505391d0f856bdeccd1ca0480042bfd513ea3c9123d5f0051d59');
   fs.writeFileSync(file, data);
   const app = await _electron.launch({executablePath:path.resolve('dist/win-unpacked/MonuDraft.exe'),args:[file],env:{...process.env,MONUDRAFT_USER_DATA:root}});
   try {
@@ -52,5 +52,12 @@ const crypto = require('node:crypto');
     assert.equal(result.names.length,3);
     for(const name of result.names) { assert.match(name,/\.mdft$/); assert.ok(fs.existsSync(path.join(root,name))); }
     assert.deepEqual(fs.readFileSync(file), data);
+    fs.mkdirSync('explorer-test',{recursive:true});
+    fs.copyFileSync(file,'explorer-test/Bennett.mdft');
+    for (const name of result.names.slice(0,2)) {
+      const bytes=fs.readFileSync(path.join(root,name));
+      assert.ok(JSON.parse(bytes).thumbnailJpeg.length>1000);
+      fs.writeFileSync('explorer-test/'+name,bytes);
+    }
   } finally { await app.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
