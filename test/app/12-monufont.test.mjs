@@ -2,7 +2,18 @@
 import { test } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { withApp, assert, tmp, near } from './helpers.mjs';
+import { launch, assert, tmp, near } from './helpers.mjs';
+
+async function withDesktop(name, run) {
+  const app = await launch();
+  try { return await run(app); }
+  catch (err) { try { await app.shot(name+'-error'); } catch (_) {} throw err; }
+  finally {
+    // This isolated test profile must close cleanly, even if an assertion fails with unsaved test data.
+    try { await app.eval(() => { window.MS.dirty=false; }); } catch (_) {}
+    await app.ea.close();
+  }
+}
 
 test('MonuFont Studio import button, live lettering, save, portable reopen on a clean profile', async () => {
   const root = tmp('mnfnt');
@@ -15,7 +26,7 @@ test('MonuFont Studio import button, live lettering, save, portable reopen on a 
   }));
   let font, outline;
   try {
-    await withApp('monufont-import', async app => {
+    await withDesktop('monufont-import', async app => {
       await app.nextFile(input);
       await app.w.locator('#pb-importfont').click();
       await app.w.waitForFunction(() => [...document.querySelectorAll('#pb-font option')].some(o => o.value.startsWith('MonuFont draft: ')));
@@ -23,12 +34,10 @@ test('MonuFont Studio import button, live lettering, save, portable reopen on a 
       assert.deepEqual(dialogs.at(-1).opts.filters[0].extensions, ['mnfnt']);
       font = await app.eval(() => window.MS.core.fonts.listFonts().find(f => f.startsWith('MonuFont draft: ')));
       assert.equal(fs.readdirSync(path.join(app.userData,'monufonts')).length,1);
-      await app.buildStone();
-      await app.w.keyboard.press('Escape');
       await app.w.selectOption('#pb-font', font);
       await app.w.fill('#pb-cap','2');
       await app.w.press('#pb-cap','Enter');
-      const id = await app.addText('A A',0,8);
+      const id = await app.addText('A A',0,0);
       assert.ok(id);
       const result = await app.eval(id => {
         const m=window.MS, t=m.doc.get(id);
@@ -42,7 +51,7 @@ test('MonuFont Studio import button, live lettering, save, portable reopen on a 
       await app.shot('monufont-draft-saved');
     });
     fs.unlinkSync(input);
-    await withApp('monufont-reopen', async app => {
+    await withDesktop('monufont-reopen', async app => {
       assert.equal(await app.eval(font=>window.MS.core.fonts.listFonts().includes(font),font),false);
       const reopened=await app.eval(async file => {
         const m=window.MS; await m.files.openJob(file);
