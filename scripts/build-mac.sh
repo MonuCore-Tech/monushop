@@ -23,6 +23,7 @@ hdiutil attach -readonly -nobrowse -mountpoint "$mount" "dist/$dmg"
 trap 'hdiutil detach "$mount" || true' EXIT
 ditto "$mount/MonuDraft.app" "$RUNNER_TEMP/MonuDraft.app"
 codesign --verify --deep --strict "$RUNNER_TEMP/MonuDraft.app"
+clang -fobjc-arc -framework AppKit mac/check-icon.m -o check-icon
 MAC_EXE="$RUNNER_TEMP/MonuDraft.app/Contents/MacOS/MonuDraft" node scripts/check-mdft.cjs
 cd dist
 shasum -a 256 "$dmg" > SHA256SUMS-mac.txt

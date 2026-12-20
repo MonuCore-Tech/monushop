@@ -59,7 +59,7 @@ const crypto = require('node:crypto');
       assert.ok(JSON.parse(bytes).thumbnailJpeg.length>1000);
       if (process.platform === 'darwin') {
         const resource = require('child_process').execFileSync('xattr',['-p','com.apple.ResourceFork',path.join(root,name)],{maxBuffer:4e6});
-        assert.ok(resource.length > 1000);
+        require('child_process').execFileSync('./check-icon',[path.join(root,name)],{stdio:'inherit'});
         console.log('Finder resource bytes',resource.length);
       }
       fs.writeFileSync('explorer-test/'+name,bytes);
