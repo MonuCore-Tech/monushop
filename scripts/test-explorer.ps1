@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $setup=(Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
 Copy-Item $setup "$env:RUNNER_TEMP\Setup.exe"
-$p=Start-Process -FilePath "$env:RUNNER_TEMP\Setup.exe" -WorkingDirectory $env:RUNNER_TEMP -ArgumentList '/S','/currentuser',"/D=$env:RUNNER_TEMP\DraftTest" -Wait -PassThru
+$p=Start-Process -FilePath "$env:RUNNER_TEMP\Setup.exe" -WorkingDirectory $env:RUNNER_TEMP -ArgumentList '/S','/allusers',"/D=$env:RUNNER_TEMP\DraftTest" -Wait -PassThru
 if($p.ExitCode -ne 0){
   Get-WinEvent -FilterHashtable @{Logname='Application';Id=1000} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.Message}
   throw "Installer $($p.ExitCode)"}
@@ -9,6 +9,10 @@ $provider=Get-Item 'Registry::HKEY_CLASSES_ROOT\.mdft\ShellEx\{E357FCCD-A995-457
 $dll=(Get-Item "Registry::HKEY_CLASSES_ROOT\CLSID\$($provider.GetValue(''))\InprocServer32").GetValue('')
 Write-Output "Handler $dll"
 if(!(Test-Path -LiteralPath $dll)){throw 'Missing provider'}
+$class=[type]::GetTypeFromCLSID([guid]$provider.GetValue(''))
+$instance=[Activator]::CreateInstance($class)
+Write-Output "COM activated $instance"
+[void][Runtime.InteropServices.Marshal]::ReleaseComObject($instance)
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
