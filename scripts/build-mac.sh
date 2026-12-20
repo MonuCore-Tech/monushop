@@ -9,8 +9,8 @@ clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -fobjc-arc -framework A
 codesign --force --sign - "$app/Contents/Resources/MonuIcon"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/MonuDraft"
-lipo -verify_arch arm64 x86_64 "$app/Contents/Resources/MonuIcon"
+lipo "$app/Contents/MacOS/MonuDraft" -verify_arch arm64 x86_64
+lipo "$app/Contents/Resources/MonuIcon" -verify_arch arm64 x86_64
 plutil -p "$app/Contents/Info.plist" | grep mdft
 mkdir image
 mv "$app" image/
