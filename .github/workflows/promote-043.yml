@@ -1,0 +1,81 @@
+name: Publish verified Windows update 0.4.3
+on:
+  push:
+    branches: ['release/promote-windows-0.4.3']
+permissions:
+  contents: read
+jobs:
+  promote:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify original installer and prepare Windows feed
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = MonuCore-Tech/monushop
+          test "$(gh api repos/$GH_REPO/commits/v0.4.3 --jq .sha)" = 767b05db5708bca4c94941d33fdfabb50d59c3c1
+          case "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" in v0.4.2|v0.4.3) ;; *) exit 1;; esac
+          gh release view v0.4.3 --json assets,isDraft,createdAt > release.json
+          jq -e '.isDraft == false' release.json
+          file=MonuDraft-Setup-0.4.3.exe
+          gh release download v0.4.3 -p "$file" -p SHA256SUMS.txt
+          grep -F "  $file" SHA256SUMS.txt | sha256sum -c -
+          test "sha256:$(sha256sum "$file" | cut -d' ' -f1)" = "$(jq -r --arg f "$file" '.assets[]|select(.name==$f)|.digest' release.json)"
+          hash=$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)
+          size=$(stat -c %s "$file")
+          cat > latest.yml <<EOF
+          version: 0.4.3
+          files:
+            - url: $file
+              sha512: $hash
+              size: $size
+          path: $file
+          sha512: $hash
+          releaseDate: '$(jq -r .createdAt release.json)'
+          EOF
+          cat latest.yml
+          if jq -e '.assets[]|select(.name=="latest.yml")' release.json >/dev/null; then
+            gh release download v0.4.3 -p latest.yml -D existing
+            cmp existing/latest.yml latest.yml
+          else
+            gh release upload v0.4.3 latest.yml
+          fi
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/v0.4.3/latest.yml" | cmp latest.yml -
+      - name: Promote release and confirm public update
+        run: |
+          set -euo pipefail
+          gh release edit v0.4.3 --prerelease=false --latest --title 'MonuDraft 0.4.3 for Windows'
+          for i in {1..10}; do
+            if curl -fsSL "https://github.com/$GH_REPO/releases/latest/download/latest.yml" | cmp latest.yml - && test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v0.4.3; then
+              echo "Confirmed public latest.yml and GitHub latest release"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1
+  updater:
+    needs: promote
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PREVIOUS: '0.4.2'
+      TARGET: '0.4.3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Install previous release, check Help menu, download, upgrade and recheck
+        run: |
+          curl.exe -fsSL --retry 4 -O "https://github.com/MonuCore-Tech/monushop/releases/download/v$env:PREVIOUS/MonuDraft-Setup-$env:PREVIOUS.exe"
+          node scripts/verify-windows-update.cjs $env:PREVIOUS $env:TARGET
