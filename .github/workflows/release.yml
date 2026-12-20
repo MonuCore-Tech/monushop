@@ -1,29 +1,88 @@
-# Builds the Windows installer on GitHub's own Windows machine and publishes it as a Release.
-# Runs when a version tag (v0.2.0, v0.3.0, ...) is pushed. The installed program's
-# Help > Check for Updates reads these Releases.
-name: Release
-
+name: Windows release and installed updater check
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
-
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 permissions:
-  contents: write
-
+  contents: read
+concurrency:
+  group: windows-stable-release
+  cancel-in-progress: false
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
+          node-version: 22
       - run: npm ci
       - run: npm run unit
-      - run: npm run brand:win
-      - name: Build and publish the installer
-        run: npx electron-builder --win nsis --x64 --publish always
+      - run: npm version ($env:GITHUB_REF_NAME.Substring(1)) --no-git-tag-version --allow-same-version
+      - run: npm run dist:win -- --publish never
+      - run: node scripts/check-mdft.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+  promote:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      previous: ${{ steps.publish.outputs.previous }}
+      target: ${{ steps.publish.outputs.target }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+      - id: publish
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          previous=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          target=${GITHUB_REF_NAME#v}
+          dpkg --compare-versions "$target" gt "${previous#v}"
+          echo "previous=${previous#v}" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          installer=MonuDraft-Setup-$target.exe
+          hash=$(openssl dgst -sha512 -binary "$installer" | openssl base64 -A)
+          cat > latest.yml <<EOF
+          version: $target
+          files:
+            - url: $installer
+              sha512: $hash
+              size: $(stat -c %s "$installer")
+          path: $installer
+          sha512: $hash
+          releaseDate: '$(date -u +%FT%TZ)'
+          EOF
+          sha256sum "$installer" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "MonuDraft $target for Windows" --generate-notes "$installer" *.blockmap latest.yml SHA256SUMS.txt
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/latest.yml" | cmp latest.yml -
+  updater:
+    needs: promote
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PREVIOUS: ${{ needs.promote.outputs.previous }}
+      TARGET: ${{ needs.promote.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Install previous release, check Help menu, download, upgrade and recheck
+        run: |
+          curl.exe -fsSL --retry 4 -O "https://github.com/MonuCore-Tech/monushop/releases/download/v$env:PREVIOUS/MonuDraft-Setup-$env:PREVIOUS.exe"
+          node scripts/verify-windows-update.cjs $env:PREVIOUS $env:TARGET
