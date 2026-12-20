@@ -23,6 +23,7 @@ const crypto = require('node:crypto');
     });
     console.log('Loaded objects and drawn objects', counts);
     assert.deepEqual(counts,[321,321]);
+    assert.ok(await page.evaluate(() => window.MS.canvas.renderedPaths >= 321));
     await page.screenshot({path:'Bennett.png'});
     const result = await page.evaluate(async () => {
       const m = window.MS, original = m.file, dir = m.path.dirname(original), names = [];
@@ -30,6 +31,7 @@ const crypto = require('node:crypto');
       await m.files.saveCopy();
       await m.files.saveJob(true);
       const saved = m.file, before = m.doc.serialize();
+      await m.files.newJob();
       await m.files.openJob(saved);
       const same = before === m.doc.serialize();
       const legacy = [];
