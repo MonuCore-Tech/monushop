@@ -1,6 +1,7 @@
 $ErrorActionPreference='Stop'
 $setup=(Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
-$p=Start-Process -FilePath $setup -ArgumentList '/S','/currentuser' -Wait -PassThru
+Copy-Item $setup "$env:RUNNER_TEMP\Setup.exe"
+$p=Start-Process -FilePath "$env:RUNNER_TEMP\Setup.exe" -WorkingDirectory $env:RUNNER_TEMP -ArgumentList '/S','/currentuser',"/D=$env:RUNNER_TEMP\DraftTest" -Wait -PassThru
 if($p.ExitCode -ne 0){
   Get-WinEvent -FilterHashtable @{Logname='Application';Id=1000} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.Message}
   throw "Installer $($p.ExitCode)"}
