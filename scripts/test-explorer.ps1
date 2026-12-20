@@ -1,7 +1,9 @@
 $ErrorActionPreference='Stop'
 $setup=(Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
 $p=Start-Process -FilePath $setup -ArgumentList '/S','/currentuser' -Wait -PassThru
-if($p.ExitCode -ne 0){throw "Installer $($p.ExitCode)"}
+if($p.ExitCode -ne 0){
+  Get-WinEvent -FilterHashtable @{Logname='Application';Id=1000} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.Message}
+  throw "Installer $($p.ExitCode)"}
 $provider=Get-Item 'Registry::HKEY_CLASSES_ROOT\.mdft\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}'
 $dll=(Get-Item "Registry::HKEY_CLASSES_ROOT\CLSID\$($provider.GetValue(''))\InprocServer32").GetValue('')
 Write-Output "Handler $dll"

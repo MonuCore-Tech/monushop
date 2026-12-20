@@ -6,7 +6,6 @@
   WriteRegStr SHCTX "Software\Classes\CLSID\${MDTHUMB}\InprocServer32" "" "$INSTDIR\resources\MonuThumbnail.dll"
   WriteRegStr SHCTX "Software\Classes\CLSID\${MDTHUMB}\InprocServer32" "ThreadingModel" "Apartment"
   WriteRegStr SHCTX "${MDKEY}" "" "${MDTHUMB}"
-  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 !macro customUnInstall
   SetRegView 64
@@ -14,5 +13,4 @@
   StrCmp $R8 "${MDTHUMB}" 0 +2
   DeleteRegKey SHCTX "${MDKEY}"
   DeleteRegKey SHCTX "Software\Classes\CLSID\${MDTHUMB}"
-  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
