@@ -1,1 +1,3 @@
 *.ico binary
+# Byte-exact canonical MonuFont bundle: do not normalize any files on checkout.
+app/monufont/** -text
