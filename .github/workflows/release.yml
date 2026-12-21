@@ -2,7 +2,7 @@ name: Windows and universal Mac release with installed updater check
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    branches: ['release/monufont-v0.4.5']
+    branches: ['release/monufont-v0.4.6']
 permissions:
   contents: read
 concurrency:
@@ -96,7 +96,7 @@ jobs:
           target=${target#v}
           tag=v$target
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            test "$GITHUB_REF_NAME" = "release/monufont-v0.4.5"
+            test "$GITHUB_REF_NAME" = "release/monufont-v0.4.6"
             if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
               echo "Release $tag already exists; refusing to replace it."
               exit 1
