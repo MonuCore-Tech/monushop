@@ -11,6 +11,7 @@ const { app, BrowserWindow, Menu, ipcMain, dialog, shell, safeStorage } = requir
 const mixfont = require('./mixfont');
 const onlineArt = require('./online-art');
 const graniteLib = require('./granite-lib');
+const monufont = require('./monufont-window');
 
 // ---------- updates (GitHub Releases of MonuCore-Tech/monushop) ----------
 // Nothing is downloaded or installed without the user saying yes.
@@ -129,6 +130,8 @@ function buildMenu() {
         item('Export JPG proof...', 'exportJpg'),
         item('Export SVG...', 'exportSvg'),
         { type: 'separator' },
+        item('MonuFont Library...', 'monufontLibrary'),
+        item('MonuFont Studio...', 'monufontStudio'),
         item('Make a Font with MixFont...', 'mixfont'),
         item('Settings...', 'settings', 'CmdOrCtrl+,'),
         ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
@@ -196,6 +199,10 @@ function createWindow() {
 }
 
 // ---------- IPC ----------
+ipcMain.handle('monufont:open', (event, section) => {
+  if (!win || event.sender !== win.webContents) throw Error('MonuFont window request rejected.');
+  monufont.open(win,section);
+});
 ipcMain.handle('dialog:open', async (e, opts = {}) => {
   const r = await dialog.showOpenDialog(win, opts);
   return r.canceled ? [] : r.filePaths;

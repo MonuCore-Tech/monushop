@@ -123,3 +123,8 @@ so another compatible MonuDraft installation can open them without the original 
 Version 1 fonts and legacy normal-font documents remain compatible. Older MonuDraft
 builds must not open version 3 designs. Draft native fonts are for design/proof only:
 manufacturing outline conversion and DXF export are blocked until shop qualification.
+
+### MonuFont Library & Studio (free)
+Open **MonuFont Library** or **Font Studio** from the lettering toolbar or File menu. Six licensed starters, catalog filtering, native glyph editing and installed revision browsing work offline. Use **Use in MonuDraft** to install an immutable native draft revision; no account, fee or second installer. Save/open portable .mnfnt files normally. Existing .mdft designs pin their font revision. A physical production qualification is still required; native draft lettering stays blocked from DXF/cut conversion. The licensed source notices ship intact.
+
+`app/monufont` is the exact public static MonuFont web bundle pinned to `app/monufont-lock.json`, not an independently maintained editor. To update, commit canonical changes in MonuCore-Tech/monufont and run `node scripts/sync-monufont.cjs /path/to/clean/monufont-checkout`; verify all hashes with `node scripts/check-monufont-bundle.cjs`. The desktop native schema imports the same bundled file. Package QA must pass on Windows and Mac before publishing a new installer and matching web bundle.

@@ -86,7 +86,16 @@
 
   document.getElementById('pb-undo').addEventListener('click', () => cmd('undo'));
   document.getElementById('pb-importfont').addEventListener('click', () => cmd('importMonuFont'));
-  document.getElementById('pb-newfont').addEventListener('click', () => cmd('mixfont'));
+  document.getElementById('pb-fontlibrary').addEventListener('click', () => cmd('monufontLibrary'));
+  document.getElementById('pb-newfont').addEventListener('click', () => cmd('monufontStudio'));
+  ipc.on('monufont:installed', (_event,digest) => {
+    MS.run('MonuFont install', () => {
+      if(!MS.userData||typeof digest!=='string'||!(/^[a-f0-9]{64}$/).test(digest))throw Error('Invalid MonuFont revision.');
+      const f=core.fonts.loadFontFile(path.join(MS.userData,'monufonts',digest+'.mnfnt'));
+      if(!selTexts().length){MS.font=f.name;MS.rememberFont(f.name);core.tools.lettering.setDefaults({font:f.name,capHeight:MS.capHeight});}
+      MS.emit('fonts');fillLettering();MS.status('Installed '+f.project.family+' · '+f.coverage+'. Select it in Font. Draft only.');
+    });
+  });
   document.getElementById('pb-redo').addEventListener('click', () => cmd('redo'));
   document.getElementById('pb-zoomin').addEventListener('click', () => cmd('zoomIn'));
   document.getElementById('pb-zoomout').addEventListener('click', () => cmd('zoomOut'));
@@ -292,6 +301,8 @@
       case 'save': r('Save', () => saveJob(false)); break;
       case 'saveAs': r('Save As', () => saveJob(true)); break;
       case 'import': r('Import', () => importFile()); break;
+      case 'monufontLibrary': r('MonuFont Library', () => ipc.invoke('monufont:open','catalog')); break;
+      case 'monufontStudio': r('MonuFont Studio', () => ipc.invoke('monufont:open','studio')); break;
       case 'importMonuFont': r('Import MonuFont', () => importMonuFont()); break;
       case 'exportDxf': r('Export DXF', () => exportFile('dxf')); break;
       case 'exportPdf': r('Export PDF', () => exportFile('pdf')); break;

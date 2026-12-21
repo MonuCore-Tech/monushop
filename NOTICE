@@ -7,3 +7,8 @@ under the MIT License and remain available under those terms.
 
 "MonuShop", "MonuCore" and the MonuCore logo are trademarks of Nick Kurz and
 are not licensed under the Apache License.
+
+MonuFont Studio public web assets are bundled from the canonical MonuFont repository.
+The six font families retain their original SIL Open Font License 1.1 notices under
+app/monufont/assets/fonts/; opentype.js retains its MIT notice. The Apache license
+does not replace these third-party licenses. See app/monufont-lock.json for provenance.

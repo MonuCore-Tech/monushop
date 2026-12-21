@@ -212,10 +212,14 @@ function getFont(name) {
 }
 function assertText(name, text) { const f = getFont(name); if (f.monufont) f.assertText(text); }
 function installMonuFont(file, folder) {
-  const f = native.wrap(native.read(file));
+  return installMonuFontProject(native.read(file), folder);
+}
+function installMonuFontProject(project, folder) {
+  const f = native.wrap(native.validate(project));
   fs.mkdirSync(folder, { recursive: true });
   const destination = path.join(folder, f.digest + '.mnfnt');
   const data = JSON.stringify(f.project, null, 2);
+  if (Buffer.byteLength(data, 'utf8') > native.MAX_BYTES) throw new Error('.mnfnt exceeds the 4 MB limit.');
   // Never replace a different font file; identical imports are idempotent.
   try { fs.writeFileSync(destination, data, { flag: 'wx' }); }
   catch (err) {
@@ -226,4 +230,4 @@ function installMonuFont(file, folder) {
 }
 function listFonts() { return [...registry.keys()]; }
 
-module.exports = { BlockFont, getFont, listFonts, loadFontFile, loadFontFolder, registry, registerMonuFont, installMonuFont, assertText, isNativeName: native.isNativeName };
+module.exports = { BlockFont, getFont, listFonts, loadFontFile, loadFontFolder, registry, registerMonuFont, installMonuFont, installMonuFontProject, assertText, isNativeName: native.isNativeName };
