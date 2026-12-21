@@ -44,6 +44,7 @@
       "package.json",
       "LICENSE*",
       "README.md",
+      "NOTICE",
       "test/fixtures/standin-*.svg",
       "build/icon.png",
       "fonts/**"

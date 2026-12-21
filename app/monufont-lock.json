@@ -1,0 +1,114 @@
+{
+  "repository": "MonuCore-Tech/monufont",
+  "commit": "326b43fb5c392ba2aca0084484c9187f9be09d40",
+  "files": {
+    "app.js": {
+      "sha256": "8dc247ccc7764a8b60bb417b369f10204c741160a3a79c17914fcb6bd492ed59",
+      "size": 2953
+    },
+    "assets/favicon.svg": {
+      "sha256": "f2fb6cd38baac05d65c489fbc5465fa7663fc75cdf39dc554a955e6e8f5636a1",
+      "size": 209
+    },
+    "assets/fonts/caveat/Caveat_700Bold.ttf": {
+      "sha256": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
+      "size": 257316
+    },
+    "assets/fonts/caveat/OFL.txt": {
+      "sha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b",
+      "size": 4385
+    },
+    "assets/fonts/caveat/font.zip": {
+      "sha256": "57d2954b6b2ad149ffbeec473934014dd880053ea4304741d0a1c12f6c69f454",
+      "size": 141325
+    },
+    "assets/fonts/cormorant/CormorantGaramond_700Bold.ttf": {
+      "sha256": "8a41a6f966a0d60daa5065609150ad666347c789432369bb3d7951020a022131",
+      "size": 665952
+    },
+    "assets/fonts/cormorant/OFL.txt": {
+      "sha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956",
+      "size": 4387
+    },
+    "assets/fonts/cormorant/font.zip": {
+      "sha256": "1dd983fec8be4672ed0fcbc558a25da687b415c610de5019d8f6dc53b154ce14",
+      "size": 183242
+    },
+    "assets/fonts/lora/Lora_700Bold.ttf": {
+      "sha256": "7d74015e950c2fb66519c7295b8155621d22200ae2ca2a4c6b43ce3c490cac87",
+      "size": 133828
+    },
+    "assets/fonts/lora/OFL.txt": {
+      "sha256": "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716",
+      "size": 4423
+    },
+    "assets/fonts/lora/font.zip": {
+      "sha256": "a6ff1fa5929631cde9894ddf7171f0a2de76ddd7730a40fccfd782f78df3212e",
+      "size": 68800
+    },
+    "assets/fonts/merriweather/Merriweather_700Bold.ttf": {
+      "sha256": "d9587d1266fb18da859f44a0ada7bdc5e7cb68af29ea87aa7caab2607cd74579",
+      "size": 1064804
+    },
+    "assets/fonts/merriweather/OFL.txt": {
+      "sha256": "715bd349bfa6116f99e351e1548321dcfa25b91df65502d22ca8d624557697d2",
+      "size": 4438
+    },
+    "assets/fonts/merriweather/font.zip": {
+      "sha256": "0ad95e961156a33830a6d6937e8d611c98662535396312bdd59302207edca8e7",
+      "size": 576651
+    },
+    "assets/fonts/montserrat/Montserrat_700Bold.ttf": {
+      "sha256": "7fa93d7daa5c2f881a6727229c211782de6b76008fbd6346b3d7664e8fc83f43",
+      "size": 335788
+    },
+    "assets/fonts/montserrat/OFL.txt": {
+      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+      "size": 4400
+    },
+    "assets/fonts/montserrat/font.zip": {
+      "sha256": "36502f02ef2e06b66da1e1eddddf39a64f290a7958c536bdd6cefacdd2027344",
+      "size": 148173
+    },
+    "assets/fonts/oswald/OFL.txt": {
+      "sha256": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+      "size": 4483
+    },
+    "assets/fonts/oswald/Oswald_400Regular.ttf": {
+      "sha256": "147373bfe10a9b1e0eb649bcf6408566d0cb7334271845f24d4c224cca1c4412",
+      "size": 87248
+    },
+    "assets/fonts/oswald/font.zip": {
+      "sha256": "ea979d54b33d97084f688ce6ab73766fb1e4af47971f96e921e11108deaefd03",
+      "size": 46174
+    },
+    "assets/opentype-LICENSE.txt": {
+      "sha256": "a5b87c9bc191e7f9c06b07bd7cbbed3ed846dfdb50e859484b2c245aa1ab2e61",
+      "size": 1085
+    },
+    "assets/opentype.min.js": {
+      "sha256": "c0f9c7ca85e18075a8819e5fe2dee6e1d535f9a2269f5314f36cce94a183adba",
+      "size": 171001
+    },
+    "catalog.js": {
+      "sha256": "10152c7881c3504634d3414dfc12436f5e29b8bd4fd8e6bd0429013b15f19821",
+      "size": 29319
+    },
+    "index.html": {
+      "sha256": "268b1402a2a803e10f4687960617079d787abf9b45534efb601017012c375600",
+      "size": 19188
+    },
+    "mnfnt-format.js": {
+      "sha256": "bbc1bfb9b089bab886c86858981231c446d2b74e8e3c2e406f120f08c92165db",
+      "size": 8155
+    },
+    "studio.css": {
+      "sha256": "2c8889a0a5da3dfad529bee893dac7bd41bf3c251946e830badb9a42c7c6e0f1",
+      "size": 6003
+    },
+    "studio.js": {
+      "sha256": "6fc33fa4530ebef78c35c0f29293fad9989d449a55941d2178f2b17dee2f53c7",
+      "size": 28776
+    }
+  }
+}

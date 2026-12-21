@@ -1,7 +1,7 @@
-name: MonuFont native import QA (no release)
+name: MonuFont shared library and Studio QA (no release)
 on:
   push:
-    branches: ['codex/monufont-native-v1']
+    branches: ['codex/monufont-integrated-v046']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,9 +17,10 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: node scripts/check-monufont-bundle.cjs
       - run: npm run unit
       - run: node --test --test-concurrency=1 --test-timeout=180000 test/app/12-monufont.test.mjs test/app/13-monufont-v2.test.mjs
-      - run: npm version 0.4.5 --no-git-tag-version --allow-same-version
+      - run: npm version 0.4.6 --no-git-tag-version --allow-same-version
       - run: npm run dist:win -- --publish never
       - run: node scripts/check-mdft.cjs
       - run: powershell -NoProfile -File scripts/test-explorer.ps1
@@ -27,6 +28,7 @@ jobs:
         run: |
           $env:MONUDRAFT_TEST_EXE = (Resolve-Path dist/win-unpacked/MonuDraft.exe).Path
           node --test --test-timeout=180000 test/app/13-monufont-v2.test.mjs
+          node --test --test-timeout=300000 test/app/14-monufont-integrated.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,13 +46,16 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: node scripts/check-monufont-bundle.cjs
       - run: npm run unit
-      - run: npm version 0.4.5 --no-git-tag-version --allow-same-version
+      - run: npm version 0.4.6 --no-git-tag-version --allow-same-version
       - run: bash scripts/build-mac.sh
       - name: Test packaged Mac executable with real Studio fonts
         env:
           MONUDRAFT_TEST_EXE: ${{ runner.temp }}/MonuDraft.app/Contents/MacOS/MonuDraft
-        run: node --test --test-timeout=180000 test/app/13-monufont-v2.test.mjs
+        run: |
+          node --test --test-timeout=180000 test/app/13-monufont-v2.test.mjs
+          node --test --test-timeout=300000 test/app/14-monufont-integrated.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
